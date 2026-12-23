@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RUNNING ARCHIVE · 个人跑步记录</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #F7F6F2;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #EFECE6;
+      --ink-primary: #161615;
+      --ink-secondary: #686761;
+      --ink-muted: #9C9A92;
+      --border-hairline: rgba(22, 22, 21, 0.08);
+      --border-strong: rgba(22, 22, 21, 0.16);
+      --accent: #C25934;
+      --accent-soft: rgba(194, 89, 52, 0.10);
+      --sage: #3D7A5A;
+      --slate: #466B85;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+
+    .font-serif-num {
+      font-family: Georgia, "Times New Roman", "Songti SC", serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .micro-label {
+      font-size: 11px;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(22, 22, 21, 0.025), 0 8px 24px -12px rgba(22, 22, 21, 0.04);
+    }
+
+    .card-hover {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 28px -14px rgba(22, 22, 21, 0.10);
+    }
+
+    .pill-btn {
+      font-size: 12px;
+      padding: 6px 13px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      color: var(--ink-secondary);
+      background: transparent;
+      transition: all 0.18s ease;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill-btn:hover {
+      color: var(--ink-primary);
+      background: rgba(22, 22, 21, 0.04);
+    }
+    .pill-btn.active {
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+
+    .sub-pill {
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-secondary);
+      background: #FFFFFF;
+      transition: all 0.16s ease;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sub-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+    .sub-pill.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 500;
+    }
+
+    /* Heatmap */
+    .hm-grid {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(7, 9px);
+      gap: 2px;
+    }
+    .hm-cell {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      background: #ECEAE3;
+      transition: transform 0.12s ease, outline 0.12s ease;
+    }
+    .hm-cell.has-run { cursor: pointer; }
+    .hm-cell.has-run:hover {
+      transform: scale(1.35);
+      outline: 1.5px solid var(--ink-primary);
+      z-index: 5;
+    }
+    .hm-l1 { background: #E9C6B6; }
+    .hm-l2 { background: #DC987C; }
+    .hm-l3 { background: #C25934; }
+    .hm-l4 { background: #8F381B; }
+
+    /* Leaflet light editorial polish */
+    .leaflet-container {
+      background: #F0EFEA !important;
+      font-family: inherit !important;
+      border-radius: 12px;
+    }
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.72) !important;
+      color: #888 !important;
+      border-radius: 4px 0 0 0;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 10px !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10) !important;
+      border: 1px solid rgba(22, 22, 21, 0.08);
+    }
+
+    /* Drawer transition */
+    #drawerOverlay {
+      transition: opacity 0.22s ease;
+    }
+    #drawerPanel {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(22, 22, 21, 0.15); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen selection:bg-[#C25934]/15 selection:text-[#161615]">
+
+  <!-- Sticky Editorial Header -->
+  <header class="sticky top-0 z-30 bg-[#F7F6F2]/88 backdrop-blur-md border-b border-[rgba(22,22,21,0.08)]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#C25934] shrink-0"></span>
+        <div class="truncate">
+          <span class="font-semibold tracking-tight text-[15px] text-[#161615]">RUNNING ARCHIVE</span>
+          <span class="hidden sm:inline text-xs text-[#9C9A92] ml-2 tabular">2025 — 2026</span>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1 text-[13px] text-[#686761]">
+        <a href="#overview" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">总览</a>
+        <a href="#routes" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">足迹</a>
+        <a href="#trends" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">趋势与体能</a>
+        <a href="#dynamics" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">跑姿</a>
+        <a href="#archive" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">档案</a>
+      </nav>
+
+      <div class="flex items-center gap-1 bg-white border border-[rgba(22,22,21,0.08)] rounded-full p-0.5 shrink-0" id="scopeFilters">
+        <button type="button" class="pill-btn active" data-scope="all">全部</button>
+        <button type="button" class="pill-btn" data-scope="2026">2026</button>
+        <button type="button" class="pill-btn" data-scope="recent90">近90天</button>
+        <button type="button" class="pill-btn" data-scope="5k">5K+</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 sm:space-y-12">
+
+    <!-- Section 1: Hero & KPI Overview -->
+    <section id="overview" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p class="micro-label mb-1.5">PERSONAL RUNNING JOURNAL · APPLE WATCH DATA</p>
+          <h1 class="text-2xl sm:text-[32px] font-semibold tracking-tight text-[#161615] leading-tight">
+            每一次出发，都有迹可循
+          </h1>
+        </div>
+        <p id="scopeSummary" class="text-xs sm:text-[13px] text-[#686761] tabular"></p>
+      </div>
+
+      <!-- 4 Main KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div class="card p-5">
+          <div class="micro-label mb-2">累计跑量</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiDist" class="font-serif-num text-3xl sm:text-[38px] leading-none text-[#161615]">—</span>
+            <span class="text-xs text-[#686761]">km</span>
+          </div>
+          <div id="kpiDistSub" class="text-[12px] text-[#9C9A92] mt-2.5 tabular">—</div>
+        </div>
+
+        <div class="card p-5">
+          <div class="micro-label mb-2">综合配速</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiPace" class="font-serif-num text-3xl sm:text-[38px] leading-none text-[#161615]">—</span>
+            <span class="text-xs text-[#686761]">/km</span>
+          </div>
+          <div id="kpiPaceSub" class="text-[12px] text-[#9C9A92] mt-2.5 tabular">—</div>
+        </div>
+
+        <div class="card p-5">
+          <div class="micro-label mb-2">累计时长与次数</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiDur" class="font-serif-num text-3xl sm:text-[38px] leading-none text-[#161615]">—</span>
+            <span class="text-xs text-[#686761]">h</span>
+          </div>
+          <div id="kpiCountSub" class="text-[12px] text-[#9C9A92] mt-2.5 tabular">—</div>
+        </div>
+
+        <div class="card p-5">
+          <div class="micro-label mb-2">平均心率 · 步频</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiHr" class="font-serif-num text-3xl sm:text-[38px] leading-none text-[#161615]">—</span>
+            <span class="text-xs text-[#686761]">bpm</span>
+          </div>
+          <div id="kpiCadSub" class="text-[12px] text-[#9C9A92] mt-2.5 tabular">—</div>
+        </div>
+      </div>
+
+      <!-- PB Strip + 2026 Calendar Heatmap -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- PB Cards -->
+        <div class="lg:col-span-5 grid grid-cols-3 lg:grid-cols-1 gap-3">
+          <button type="button" id="pbLongestBtn" class="card card-hover p-4 text-left flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#C25934]"></span>
+                <span class="micro-label">PB · 最长距离</span>
+              </div>
+              <div id="pbLongestVal" class="font-serif-num text-xl sm:text-2xl text-[#161615] mt-1">—</div>
+            </div>
+            <div id="pbLongestMeta" class="text-[11px] text-[#686761] tabular lg:text-right">—</div>
+          </button>
+
+          <button type="button" id="pbFastestBtn" class="card card-hover p-4 text-left flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#3D7A5A]"></span>
+                <span class="micro-label">PB · 最快配速</span>
+              </div>
+              <div id="pbFastestVal" class="font-serif-num text-xl sm:text-2xl text-[#161615] mt-1">—</div>
+            </div>
+            <div id="pbFastestMeta" class="text-[11px] text-[#686761] tabular lg:text-right">—</div>
+          </button>
+
+          <button type="button" id="pb5kBtn" class="card card-hover p-4 text-left flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#466B85]"></span>
+                <span class="micro-label">PB · 最佳 5K 级</span>
+              </div>
+              <div id="pb5kVal" class="font-serif-num text-xl sm:text-2xl text-[#161615] mt-1">—</div>
+            </div>
+            <div id="pb5kMeta" class="text-[11px] text-[#686761] tabular lg:text-right">—</div>
+          </button>
+        </div>
+
+        <!-- 2026 Activity Heatmap -->
+        <div class="lg:col-span-7 card p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="micro-label">ACTIVITY RHYTHM</div>
+              <h2 class="text-[15px] font-medium text-[#161615] mt-0.5">2026 年度跑步热力图</h2>
+            </div>
+            <div id="hmHoverInfo" class="text-xs text-[#686761] tabular text-right min-h-[16px]">悬停或点击方格查看单次记录</div>
+          </div>
+
+          <div class="overflow-x-auto pb-1">
+            <div class="inline-block min-w-full">
+              <div id="hmMonths" class="flex justify-between text-[10px] text-[#9C9A92] mb-1.5 pl-6 pr-1"></div>
+              <div class="flex items-start gap-2">
+                <div class="flex flex-col justify-between text-[10px] text-[#9C9A92] h-[75px] py-0 select-none">
+                  <span>一</span><span>三</span><span>五</span><span>日</span>
+                </div>
+                <div id="heatmapGrid" class="hm-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between mt-3 pt-3 border-t border-[rgba(22,22,21,0.06)] text-[11px] text-[#9C9A92]">
+            <span id="hmStats" class="tabular">—</span>
+            <div class="flex items-center gap-1.5">
+              <span>少</span>
+              <span class="hm-cell inline-block"></span>
+              <span class="hm-cell hm-l1 inline-block"></span>
+              <span class="hm-cell hm-l2 inline-block"></span>
+              <span class="hm-cell hm-l3 inline-block"></span>
+              <span class="hm-cell hm-l4 inline-block"></span>
+              <span>多</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive GPX Footprint Map -->
+    <section id="routes" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="micro-label mb-1">FOOTPRINT ATLAS · 48 GPX ROUTES</p>
+          <h2 class="text-xl font-semibold tracking-tight text-[#161615]">路线足迹地图</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="regionBtns">
+          <button type="button" class="sub-pill active" data-region="sz">深圳 · 东莞</button>
+          <button type="button" class="sub-pill" data-region="gz">广州</button>
+          <button type="button" class="sub-pill" data-region="jp">日本 · 香川</button>
+          <button type="button" class="sub-pill" data-region="all">全部轨迹</button>
+        </div>
+      </div>
+
+      <div class="card p-3 sm:p-4">
+        <div id="mainMap" style="height: 420px; width: 100%;" class="z-10 relative"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-3 px-1 text-xs text-[#686761]">
+          <div class="flex items-center gap-4">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-[2.5px] bg-[#C25934] rounded-full inline-block"></span>
+              叠加路线（点击任意轨迹查看当次心率与分段）
+            </span>
+          </div>
+          <span id="mapRouteCount" class="tabular text-[#9C9A92]">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Trends & Aerobic Fitness -->
+    <section id="trends" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="micro-label mb-1">PROGRESSION &amp; CARDIOVASCULAR FITNESS</p>
+          <h2 class="text-xl font-semibold tracking-tight text-[#161615]">趋势与有氧体能</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="trendTabs">
+          <button type="button" class="sub-pill active" data-tab="monthly">月度跑量与配速</button>
+          <button type="button" class="sub-pill" data-tab="efficiency">有氧效率（配速 vs 心率）</button>
+          <button type="button" class="sub-pill" data-tab="fitness">体能演进（VO₂ Max / 恢复）</button>
+        </div>
+      </div>
+
+      <div class="card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 id="trendTitle" class="text-[15px] font-medium text-[#161615]">月度跑量与平均配速</h3>
+            <p id="trendDesc" class="text-xs text-[#686761] mt-0.5">柱状为月总跑量（km），折线为月均配速（分/公里，越低越快）</p>
+          </div>
+          <div id="fitnessSubToggle" class="hidden items-center gap-1.5">
+            <button type="button" class="sub-pill active" data-fmetric="vo2max">VO₂ Max</button>
+            <button type="button" class="sub-pill" data-fmetric="hrr">1分钟心率恢复</button>
+            <button type="button" class="sub-pill" data-fmetric="rhr">月均静息心率</button>
+          </div>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Running Dynamics & Biomechanics -->
+    <section id="dynamics" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="micro-label mb-1">BIOMECHANICS · APPLE WATCH METRICS</p>
+          <h2 class="text-xl font-semibold tracking-tight text-[#161615]">跑姿与生物力学</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="dynMetricTabs">
+          <button type="button" class="sub-pill active" data-dmetric="cadence">步频</button>
+          <button type="button" class="sub-pill" data-dmetric="stride">步幅</button>
+          <button type="button" class="sub-pill" data-dmetric="gct">触地时间</button>
+          <button type="button" class="sub-pill" data-dmetric="vo">垂直振幅</button>
+          <button type="button" class="sub-pill" data-dmetric="power">跑步功率</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="card p-4">
+          <div class="micro-label">平均步频</div>
+          <div id="dynCad" class="font-serif-num text-2xl mt-1.5 text-[#161615]">—</div>
+          <div class="text-[11px] text-[#9C9A92] mt-1">步 / 分钟 (spm)</div>
+        </div>
+        <div class="card p-4">
+          <div class="micro-label">平均步幅</div>
+          <div id="dynStride" class="font-serif-num text-2xl mt-1.5 text-[#161615]">—</div>
+          <div class="text-[11px] text-[#9C9A92] mt-1">米 (m)</div>
+        </div>
+        <div class="card p-4">
+          <div class="micro-label">触地时间</div>
+          <div id="dynGct" class="font-serif-num text-2xl mt-1.5 text-[#161615]">—</div>
+          <div class="text-[11px] text-[#9C9A92] mt-1">毫秒 (ms) · 越短越轻快</div>
+        </div>
+        <div class="card p-4">
+          <div class="micro-label">垂直振幅</div>
+          <div id="dynVo" class="font-serif-num text-2xl mt-1.5 text-[#161615]">—</div>
+          <div class="text-[11px] text-[#9C9A92] mt-1">厘米 (cm) · 越小越省力</div>
+        </div>
+        <div class="card p-4 col-span-2 sm:col-span-1">
+          <div class="micro-label">平均功率</div>
+          <div id="dynPower" class="font-serif-num text-2xl mt-1.5 text-[#161615]">—</div>
+          <div class="text-[11px] text-[#9C9A92] mt-1">瓦特 (W)</div>
+        </div>
+      </div>
+
+      <div class="card p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 id="dynChartTitle" class="text-[15px] font-medium text-[#161615]">步频变化趋势（spm）</h3>
+            <p id="dynChartDesc" class="text-xs text-[#686761] mt-0.5">每次跑步的平均步频走势，点击任意数据点可打开当次详情</p>
+          </div>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="dynamicsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Complete Running Archive Table -->
+    <section id="archive" class="space-y-4 pb-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <p class="micro-label mb-1">COMPLETE LOGBOOK</p>
+          <h2 class="text-xl font-semibold tracking-tight text-[#161615]">跑步记录档案</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <input id="searchInput" type="text" placeholder="搜索日期、跑鞋或备注…"
+              class="text-xs bg-white border border-[rgba(22,22,21,0.12)] rounded-full pl-3.5 pr-8 py-2 w-48 sm:w-56 focus:outline-none focus:border-[#C25934] transition" />
+            <i data-lucide="search" class="w-3.5 h-3.5 text-[#9C9A92] absolute right-3 top-2.5 pointer-events-none"></i>
+          </div>
+
+          <select id="distFilter"
+            class="text-xs bg-white border border-[rgba(22,22,21,0.12)] rounded-full px-3.5 py-2 text-[#161615] focus:outline-none focus:border-[#C25934]">
+            <option value="all">全部距离</option>
+            <option value="3">≥ 3 km</option>
+            <option value="4">≥ 4 km</option>
+            <option value="5">≥ 5 km</option>
+          </select>
+
+          <select id="sortSelect"
+            class="text-xs bg-white border border-[rgba(22,22,21,0.12)] rounded-full px-3.5 py-2 text-[#161615] focus:outline-none focus:border-[#C25934]">
+            <option value="date_desc">最新优先</option>
+            <option value="date_asc">最早优先</option>
+            <option value="dist_desc">距离最长</option>
+            <option value="pace_asc">配速最快</option>
+            <option value="hr_asc">平均心率最低</option>
+            <option value="cad_desc">步频最高</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[rgba(22,22,21,0.08)] bg-[#FAF9F6] text-[11px] text-[#9C9A92] uppercase tracking-wider">
+                <th class="py-3.5 px-4 font-medium">日期</th>
+                <th class="py-3.5 px-3 font-medium">距离</th>
+                <th class="py-3.5 px-3 font-medium">用时</th>
+                <th class="py-3.5 px-3 font-medium">配速</th>
+                <th class="py-3.5 px-3 font-medium">平均/最高心率</th>
+                <th class="py-3.5 px-3 font-medium hidden sm:table-cell">步频</th>
+                <th class="py-3.5 px-3 font-medium hidden md:table-cell">功率 / 触地</th>
+                <th class="py-3.5 px-3 font-medium hidden lg:table-cell">备注 / 跑鞋</th>
+                <th class="py-3.5 px-4 font-medium text-right">详情</th>
+              </tr>
+            </thead>
+            <tbody id="archiveTableBody" class="divide-y divide-[rgba(22,22,21,0.06)] text-[13px] tabular"></tbody>
+          </table>
+        </div>
+        <div id="archiveEmpty" class="hidden py-12 text-center text-sm text-[#9C9A92]">当前筛选条件下没有匹配的跑步记录</div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-[rgba(22,22,21,0.08)] py-8 text-center text-xs text-[#9C9A92]">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>RUNNING ARCHIVE · 数据源自 Apple Health 导出包</span>
+      <span class="tabular">48 次户外跑步 · 全轨迹与心率曲线已本地化</span>
+    </div>
+  </footer>
+
+  <!-- Detail Slide-over Drawer -->
+  <div id="drawerOverlay" class="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px] hidden opacity-0">
+    <div id="drawerPanel"
+      class="absolute right-0 top-0 bottom-0 w-full max-w-xl bg-[#F7F6F2] shadow-2xl border-l border-[rgba(22,22,21,0.08)] translate-x-full flex flex-col">
+
+      <!-- Drawer Header -->
+      <div class="px-5 sm:px-6 py-4 bg-white border-b border-[rgba(22,22,21,0.08)] flex items-center justify-between shrink-0">
+        <div>
+          <div id="drDateLabel" class="micro-label">—</div>
+          <h3 id="drTitle" class="text-lg font-semibold text-[#161615] mt-0.5 tabular">—</h3>
+        </div>
+        <button type="button" id="closeDrawerBtn"
+          class="w-9 h-9 rounded-full border border-[rgba(22,22,21,0.10)] flex items-center justify-center text-[#686761] hover:text-[#161615] hover:bg-black/5 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
+
+        <!-- Single Run Map -->
+        <div class="card p-2.5">
+          <div id="drawerMap" style="height: 230px; width: 100%;"></div>
+        </div>
+
+        <!-- Core Metrics Grid -->
+        <div class="grid grid-cols-3 gap-2.5" id="drCoreMetrics"></div>
+
+        <!-- Weather & Secondary Meta -->
+        <div id="drMetaStrip" class="flex flex-wrap gap-2 text-xs text-[#686761]"></div>
+
+        <!-- Heart Rate Curve & Zones -->
+        <div class="card p-4 space-y-3" id="drHrSection">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="micro-label">HEART RATE PROFILE</div>
+              <div class="text-sm font-medium text-[#161615] mt-0.5">全程心率变化与区间分布</div>
+            </div>
+            <div id="drHrRange" class="text-xs text-[#686761] tabular">—</div>
+          </div>
+          <div class="relative h-44 w-full">
+            <canvas id="drawerHrChart"></canvas>
+          </div>
+          <div id="drHrZones" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- Splits -->
+        <div class="card p-4 space-y-3" id="drSplitsSection">
+          <div class="micro-label">KILOMETER SPLITS</div>
+          <div class="text-sm font-medium text-[#161615]">分段配速</div>
+          <div id="drSplitsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Personal Notes & Running Shoe (Saved to localStorage) -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="micro-label">PERSONAL NOTE</div>
+              <div class="text-sm font-medium text-[#161615] mt-0.5">跑鞋与体感备注</div>
+            </div>
+            <span id="noteSavedBadge" class="text-[11px] text-[#3D7A5A] opacity-0 transition">已保存</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="noteShoeInput" type="text" placeholder="跑鞋型号（如 Vaporfly / Pegasus）"
+              class="text-xs bg-[#FAF9F6] border border-[rgba(22,22,21,0.10)] rounded-lg px-3 py-2 focus:outline-none focus:border-[#C25934]" />
+            <input id="noteFeelingInput" type="text" placeholder="体感标签（如 轻松有氧 / 状态极佳）"
+              class="text-xs bg-[#FAF9F6] border border-[rgba(22,22,21,0.10)] rounded-lg px-3 py-2 focus:outline-none focus:border-[#C25934]" />
+          </div>
+          <textarea id="noteTextInput" rows="2" placeholder="记录这次跑步的天气、路线感受或配速策略…"
+            class="w-full text-xs bg-[#FAF9F6] border border-[rgba(22,22,21,0.10)] rounded-lg px-3 py-2 focus:outline-none focus:border-[#C25934] resize-none"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" id="exportNotesBtn"
+              class="text-[11px] text-[#686761] hover:text-[#161615] underline underline-offset-2 transition">导出全部备注 (notes.json)</button>
+            <button type="button" id="saveNoteBtn"
+              class="text-xs px-4 py-1.5 rounded-full bg-[#161615] text-white hover:bg-[#C25934] transition">保存备注</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#161615] text-white text-xs shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    let RUNNING_DATA = { runs: [], vo2max: [], hrRecovery: [], restingHRMonthly: [] };
+
+    // --- State ---
+    const state = {
+      scope: 'all',
+      region: 'sz',
+      trendTab: 'monthly',
+      fitnessMetric: 'vo2max',
+      dynMetric: 'cadence',
+      search: '',
+      distFilter: 'all',
+      sort: 'date_desc',
+      selectedRunId: null,
+      notes: {}
+    };
+
+    // Safe localStorage load
+    const STORAGE_KEY = 'running_archive_notes_v1';
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) state.notes = JSON.parse(saved);
+    } catch (e) {}
+
+    function persistNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
+      } catch (e) {}
+    }
+
+    // --- Formatting Helpers ---
+    function fmtPace(p) {
+      if (!p || !isFinite(p) || p <= 0) return '—';
+      const mins = Math.floor(p);
+      let secs = Math.round((p - mins) * 60);
+      if (secs === 60) return `${mins + 1}'00"`;
+      return `${mins}'${String(secs).padStart(2, '0')}"`;
+    }
+
+    function fmtDur(minVal) {
+      if (!minVal || !isFinite(minVal)) return '—';
+      const totalSec = Math.round(minVal * 60);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function avgOf(arr, key) {
+      const vals = arr.map(r => r[key]).filter(v => v !== null && v !== undefined && isFinite(v));
+      if (!vals.length) return null;
+      return vals.reduce((a, b) => a + b, 0) / vals.length;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2200);
+    }
+
+    function getRegionKey(run) {
+      if (!run.route || !run.route.length) return 'other';
+      const [lat, lon] = run.route[0];
+      if (lat > 30 && lon > 125) return 'jp';
+      if (lat > 22.95 && lon < 113.6) return 'gz';
+      return 'sz';
+    }
+
+    function getRegionName(run) {
+      const k = getRegionKey(run);
+      if (k === 'jp') return '日本 · 香川';
+      if (k === 'gz') return '广州';
+      if (k === 'sz') return '深圳 · 东莞';
+      return '户外';
+    }
+
+    function getScopedRuns() {
+      const all = RUNNING_DATA.runs;
+      if (state.scope === 'all') return all;
+      if (state.scope === '2026') return all.filter(r => r.date.startsWith('2026'));
+      if (state.scope === '5k') return all.filter(r => r.distKm >= 4.8);
+      if (state.scope === 'recent90') {
+        const latestTs = all[all.length - 1].startTs;
+        const cutoff = latestTs - 90 * 86400;
+        return all.filter(r => r.startTs >= cutoff);
+      }
+      return all;
+    }
+
+    // --- Chart instances ---
+    let trendChartInst = null;
+    let dynChartInst = null;
+    let drawerHrChartInst = null;
+    let mainMap = null;
+    let mainRouteLayer = null;
+    let drawerMap = null;
+    let drawerRouteLayer = null;
+
+    const ESRI_LIGHT_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+
+    // --- 1. Render Overview KPIs & PBs ---
+    function renderOverview(runs) {
+      const totalDist = runs.reduce((s, r) => s + r.distKm, 0);
+      const totalMin = runs.reduce((s, r) => s + r.durMin, 0);
+      const totalKcal = runs.reduce((s, r) => s + (r.kcal || 0), 0);
+      const totalElev = runs.reduce((s, r) => s + (r.elevM || 0), 0);
+      const avgPace = totalDist > 0 ? totalMin / totalDist : null;
+      const avgHr = avgOf(runs, 'hrAvg');
+      const avgCad = avgOf(runs, 'cadence');
+
+      document.getElementById('kpiDist').textContent = totalDist.toFixed(1);
+      document.getElementById('kpiDistSub').textContent = `单次均距 ${runs.length ? (totalDist / runs.length).toFixed(2) : '0.00'} km · 爬升 ${Math.round(totalElev)} m`;
+
+      document.getElementById('kpiPace').textContent = fmtPace(avgPace);
+      const fastest = runs.filter(r => r.distKm >= 1 && r.pace).sort((a, b) => a.pace - b.pace)[0];
+      document.getElementById('kpiPaceSub').textContent = fastest ? `最快单次 ${fmtPace(fastest.pace)} /km` : '—';
+
+      document.getElementById('kpiDur').textContent = (totalMin / 60).toFixed(1);
+      document.getElementById('kpiCountSub').textContent = `共 ${runs.length} 次 · 消耗 ${Math.round(totalKcal).toLocaleString()} kcal`;
+
+      document.getElementById('kpiHr').textContent = avgHr ? Math.round(avgHr) : '—';
+      document.getElementById('kpiCadSub').textContent = avgCad ? `平均步频 ${Math.round(avgCad)} spm` : '—';
+
+      if (runs.length) {
+        document.getElementById('scopeSummary').textContent = `${runs[0].date} 至 ${runs[runs.length - 1].date} · 共 ${runs.length} 次跑步`;
+      } else {
+        document.getElementById('scopeSummary').textContent = '当前范围暂无记录';
+      }
+
+      // PBs (computed on all runs for true archive PBs)
+      const allRuns = RUNNING_DATA.runs;
+      const longest = [...allRuns].sort((a, b) => b.distKm - a.distKm)[0];
+      const fastestAll = allRuns.filter(r => r.distKm >= 1 && r.pace).sort((a, b) => a.pace - b.pace)[0];
+      const best5k = allRuns.filter(r => r.distKm >= 4.8 && r.pace).sort((a, b) => a.pace - b.pace)[0];
+
+      if (longest) {
+        document.getElementById('pbLongestVal').textContent = `${longest.distKm.toFixed(2)} km`;
+        document.getElementById('pbLongestMeta').textContent = `${longest.date} · ${fmtPace(longest.pace)}/km`;
+        document.getElementById('pbLongestBtn').onclick = () => openDrawer(longest.id);
+      }
+      if (fastestAll) {
+        document.getElementById('pbFastestVal').textContent = `${fmtPace(fastestAll.pace)} /km`;
+        document.getElementById('pbFastestMeta').textContent = `${fastestAll.date} · ${fastestAll.distKm.toFixed(2)} km`;
+        document.getElementById('pbFastestBtn').onclick = () => openDrawer(fastestAll.id);
+      }
+      if (best5k) {
+        document.getElementById('pb5kVal').textContent = `${fmtPace(best5k.pace)} /km`;
+        document.getElementById('pb5kMeta').textContent = `${best5k.date} · ${best5k.distKm.toFixed(2)} km`;
+        document.getElementById('pb5kBtn').onclick = () => openDrawer(best5k.id);
+      }
+    }
+
+    // --- 2. Render 2026 Heatmap ---
+    function renderHeatmap() {
+      const grid = document.getElementById('heatmapGrid');
+      const monthsEl = document.getElementById('hmMonths');
+      grid.innerHTML = '';
+      monthsEl.innerHTML = '';
+
+      const byDate = {};
+      RUNNING_DATA.runs.forEach(r => {
+        if (!byDate[r.date]) byDate[r.date] = [];
+        byDate[r.date].push(r);
+      });
+
+      const year = 2026;
+      const start = new Date(year, 0, 1);
+      // Align start back to Monday
+      const dayOfWeek = (start.getDay() + 6) % 7; // Mon=0..Sun=6
+      const cursor = new Date(year, 0, 1 - dayOfWeek);
+      const end = new Date(year, 11, 31);
+
+      const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+      monthNames.forEach(m => {
+        const sp = document.createElement('span');
+        sp.textContent = m;
+        monthsEl.appendChild(sp);
+      });
+
+      let activeDays = 0;
+      let total2026 = 0;
+      const hoverInfo = document.getElementById('hmHoverInfo');
+
+      while (cursor <= end || ((cursor.getDay() + 6) % 7) !== 0) {
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, '0');
+        const d = String(cursor.getDate()).padStart(2, '0');
+        const key = `${y}-${m}-${d}`;
+        const cell = document.createElement('div');
+        cell.className = 'hm-cell';
+
+        if (y !== year) {
+          cell.style.opacity = '0';
+          cell.style.pointerEvents = 'none';
+        } else {
+          const dayRuns = byDate[key] || [];
+          const dist = dayRuns.reduce((s, r) => s + r.distKm, 0);
+          if (dist > 0) {
+            activeDays++;
+            total2026 += dist;
+            cell.classList.add('has-run');
+            if (dist < 2.2) cell.classList.add('hm-l1');
+            else if (dist < 3.6) cell.classList.add('hm-l2');
+            else if (dist < 4.8) cell.classList.add('hm-l3');
+            else cell.classList.add('hm-l4');
+
+            cell.addEventListener('mouseenter', () => {
+              hoverInfo.textContent = `${key} · ${dist.toFixed(2)} km（${dayRuns.length} 次）· 点击查看详情`;
+            });
+            cell.addEventListener('click', () => openDrawer(dayRuns[0].id));
+          } else {
+            cell.addEventListener('mouseenter', () => {
+              hoverInfo.textContent = `${key} · 休息日`;
+            });
+          }
+        }
+        grid.appendChild(cell);
+        cursor.setDate(cursor.getDate() + 1);
+      }
+
+      document.getElementById('hmStats').textContent = `2026 年共打卡 ${activeDays} 天 · 累计 ${total2026.toFixed(1)} km`;
+    }
+
+    // --- 3. Interactive Main Leaflet Map ---
+    function initMainMap() {
+      mainMap = L.map('mainMap', {
+        zoomControl: true,
+        scrollWheelZoom: false
+      }).setView([22.72, 113.95], 11);
+
+      L.tileLayer(ESRI_LIGHT_TILES, {
+        maxZoom: 16,
+        attribution: 'Tiles &copy; Esri'
+      }).addTo(mainMap);
+
+      mainRouteLayer = L.layerGroup().addTo(mainMap);
+    }
+
+    function renderMainMap(runs) {
+      if (!mainMap) initMainMap();
+      mainRouteLayer.clearLayers();
+
+      const filteredByRegion = state.region === 'all'
+        ? runs
+        : runs.filter(r => getRegionKey(r) === state.region);
+
+      const bounds = [];
+      filteredByRegion.forEach(r => {
+        if (!r.route || r.route.length < 2) return;
+        const latlngs = r.route.map(p => [p[0], p[1]]);
+        latlngs.forEach(pt => bounds.push(pt));
+
+        const poly = L.polyline(latlngs, {
+          color: '#C25934',
+          weight: 2.6,
+          opacity: 0.62,
+          smoothFactor: 1.2
+        });
+
+        poly.on('mouseover', function () {
+          this.setStyle({ weight: 4.5, opacity: 1, color: '#161615' });
+          this.bringToFront();
+        });
+        poly.on('mouseout', function () {
+          this.setStyle({ weight: 2.6, opacity: 0.62, color: '#C25934' });
+        });
+        poly.on('click', () => openDrawer(r.id));
+
+        poly.bindTooltip(
+          `<div style="font-size:12px;line-height:1.4"><b>${r.date}</b> · ${r.distKm.toFixed(2)} km<br/>配速 ${fmtPace(r.pace)}/km · 心率 ${r.hrAvg ? Math.round(r.hrAvg) : '—'} bpm</div>`,
+          { sticky: true }
+        );
+        poly.addTo(mainRouteLayer);
+      });
+
+      if (bounds.length) {
+        mainMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+      }
+      document.getElementById('mapRouteCount').textContent = `当前视角展示 ${filteredByRegion.length} 条 GPX 轨迹`;
+    }
+
+    // --- 4. Trends & Fitness Charts ---
+    function renderTrendChart(runs) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChartInst) trendChartInst.destroy();
+
+      const titleEl = document.getElementById('trendTitle');
+      const descEl = document.getElementById('trendDesc');
+      const subToggle = document.getElementById('fitnessSubToggle');
+
+      const commonGrid = { color: 'rgba(22,22,21,0.06)', drawBorder: false };
+      const commonTicks = { color: '#9C9A92', font: { size: 11 } };
+
+      if (state.trendTab === 'monthly') {
+        subToggle.classList.add('hidden');
+        subToggle.classList.remove('flex');
+        titleEl.textContent = '月度跑量与平均配速';
+        descEl.textContent = '柱状为月总跑量（km），折线为月均配速（分/公里，数值越低越快）';
+
+        const byMonth = {};
+        runs.forEach(r => {
+          const m = r.date.slice(0, 7);
+          if (!byMonth[m]) byMonth[m] = { dist: 0, dur: 0, count: 0 };
+          byMonth[m].dist += r.distKm;
+          byMonth[m].dur += r.durMin;
+          byMonth[m].count += 1;
+        });
+        const labels = Object.keys(byMonth).sort();
+        const dists = labels.map(m => Number(byMonth[m].dist.toFixed(2)));
+        const paces = labels.map(m => byMonth[m].dist > 0 ? Number((byMonth[m].dur / byMonth[m].dist).toFixed(2)) : null);
+
+        trendChartInst = new Chart(ctx, {
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: '月跑量 (km)',
+                data: dists,
+                backgroundColor: 'rgba(194, 89, 52, 0.22)',
+                hoverBackgroundColor: 'rgba(194, 89, 52, 0.45)',
+                borderColor: '#C25934',
+                borderWidth: 1,
+                borderRadius: 6,
+                maxBarThickness: 32,
+                yAxisID: 'y'
+              },
+              {
+                type: 'line',
+                label: '月均配速 (min/km)',
+                data: paces,
+                borderColor: '#161615',
+                backgroundColor: '#161615',
+                borderWidth: 2,
+                pointRadius: 3.5,
+                tension: 0.3,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: true, position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, color: '#686761', font: { size: 11 } } },
+              tooltip: {
+                backgroundColor: '#161615',
+                padding: 10,
+                callbacks: {
+                  label: (c) => c.datasetIndex === 0
+                    ? ` 跑量: ${c.raw} km (${byMonth[c.label].count} 次)`
+                    : ` 均速: ${fmtPace(c.raw)} /km`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: commonTicks },
+              y: { position: 'left', grid: commonGrid, ticks: commonTicks, title: { display: true, text: 'km', color: '#9C9A92', font: { size: 10 } } },
+              y1: {
+                position: 'right',
+                reverse: true,
+                grid: { drawOnChartArea: false },
+                ticks: { ...commonTicks, callback: v => fmtPace(v) },
+                title: { display: true, text: '配速', color: '#9C9A92', font: { size: 10 } }
+              }
+            }
+          }
+        });
+      } else if (state.trendTab === 'efficiency') {
+        subToggle.classList.add('hidden');
+        subToggle.classList.remove('flex');
+        titleEl.textContent = '有氧效率分布（配速 vs 平均心率）';
+        descEl.textContent = '越靠近左下角代表“跑得更快且心率更稳”，圆点大小表示距离；点击任意圆点查看当次记录';
+
+        const pts = runs
+          .filter(r => r.pace && r.hrAvg && r.pace < 10)
+          .map(r => ({
+            x: r.pace,
+            y: r.hrAvg,
+            r: Math.max(4, Math.min(11, r.distKm * 1.9)),
+            runId: r.id,
+            date: r.date,
+            distKm: r.distKm
+          }));
+
+        trendChartInst = new Chart(ctx, {
+          type: 'bubble',
+          data: {
+            datasets: [{
+              label: '单次跑步',
+              data: pts,
+              backgroundColor: 'rgba(194, 89, 52, 0.35)',
+              borderColor: '#C25934',
+              borderWidth: 1.5,
+              hoverBackgroundColor: 'rgba(22, 22, 21, 0.7)'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (evt, elements) => {
+              if (elements.length) {
+                const idx = elements[0].index;
+                openDrawer(pts[idx].runId);
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#161615',
+                padding: 10,
+                callbacks: {
+                  label: (c) => {
+                    const p = c.raw;
+                    return `${p.date} · ${p.distKm.toFixed(2)} km · 配速 ${fmtPace(p.x)}/km · 心率 ${Math.round(p.y)} bpm`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: commonGrid,
+                ticks: { ...commonTicks, callback: v => fmtPace(v) },
+                title: { display: true, text: '平均配速 (min/km，越左越快)', color: '#9C9A92', font: { size: 11 } }
+              },
+              y: {
+                grid: commonGrid,
+                ticks: commonTicks,
+                title: { display: true, text: '平均心率 (bpm)', color: '#9C9A92', font: { size: 11 } }
+              }
+            }
+          }
+        });
+      } else {
+        subToggle.classList.remove('hidden');
+        subToggle.classList.add('flex');
+
+        let labels = [], vals = [], color = '#3D7A5A', unit = '', labelTxt = '';
+        if (state.fitnessMetric === 'vo2max') {
+          titleEl.textContent = '最大摄氧量 VO₂ Max 演进';
+          descEl.textContent = '共 67 次 Apple Watch 估算记录，反映长期有氧心肺能力变化';
+          labels = RUNNING_DATA.vo2max.map(d => d.date);
+          vals = RUNNING_DATA.vo2max.map(d => d.val);
+          color = '#3D7A5A';
+          unit = ' mL/kg·min';
+          labelTxt = 'VO₂ Max';
+        } else if (state.fitnessMetric === 'hrr') {
+          titleEl.textContent = '运动后 1 分钟心率恢复';
+          descEl.textContent = '共 29 条记录，运动停止后 1 分钟心率下降越多，说明自主神经与心肺恢复越快';
+          labels = RUNNING_DATA.hrRecovery.map(d => d.date);
+          vals = RUNNING_DATA.hrRecovery.map(d => d.val);
+          color = '#466B85';
+          unit = ' bpm 降幅';
+          labelTxt = '1分钟心率恢复';
+        } else {
+          titleEl.textContent = '月均静息心率趋势';
+          descEl.textContent = '共 22 个月统计，长期耐力训练往往伴随静息心率稳步下降';
+          labels = RUNNING_DATA.restingHRMonthly.map(d => d.month);
+          vals = RUNNING_DATA.restingHRMonthly.map(d => d.val);
+          color = '#C25934';
+          unit = ' bpm';
+          labelTxt = '月均静息心率';
+        }
+
+        trendChartInst = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: labelTxt,
+              data: vals,
+              borderColor: color,
+              backgroundColor: color + '1A',
+              fill: true,
+              borderWidth: 2,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              tension: 0.32
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#161615',
+                padding: 10,
+                callbacks: { label: c => ` ${labelTxt}: ${c.raw}${unit}` }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { ...commonTicks, maxTicksLimit: 10 } },
+              y: { grid: commonGrid, ticks: commonTicks }
+            }
+          }
+        });
+      }
+    }
+
+    // --- 5. Running Dynamics ---
+    const DYN_META = {
+      cadence: { title: '步频变化趋势（spm）', desc: '每次跑步的平均步频，通常 170–180 spm 有助于减少落地冲击', unit: ' spm', color: '#C25934' },
+      stride:  { title: '平均步幅趋势（m）', desc: '单步跨越距离，步频 × 步幅共同决定最终配速', unit: ' m', color: '#161615' },
+      gct:     { title: '触地时间趋势（ms）', desc: '脚掌接触地面的平均时长，越短代表蹬地更有弹性', unit: ' ms', color: '#466B85' },
+      vo:      { title: '垂直振幅趋势（cm）', desc: '跑步时重心的上下起伏幅度，越小说明向前推进效率越高', unit: ' cm', color: '#3D7A5A' },
+      power:   { title: '平均跑步功率趋势（W）', desc: '综合速度、坡度与体重的即时机械输出功率', unit: ' W', color: '#9A6324' }
+    };
+
+    function renderDynamics(runs) {
+      const cad = avgOf(runs, 'cadence');
+      const stride = avgOf(runs, 'stride');
+      const gct = avgOf(runs, 'gct');
+      const vo = avgOf(runs, 'vo');
+      const power = avgOf(runs, 'power');
+
+      document.getElementById('dynCad').textContent = cad ? cad.toFixed(0) : '—';
+      document.getElementById('dynStride').textContent = stride ? stride.toFixed(2) : '—';
+      document.getElementById('dynGct').textContent = gct ? gct.toFixed(0) : '—';
+      document.getElementById('dynVo').textContent = vo ? vo.toFixed(1) : '—';
+      document.getElementById('dynPower').textContent = power ? power.toFixed(0) : '—';
+
+      const m = state.dynMetric;
+      const meta = DYN_META[m];
+      document.getElementById('dynChartTitle').textContent = meta.title;
+      document.getElementById('dynChartDesc').textContent = meta.desc;
+
+      const valid = runs.filter(r => r[m] !== null && r[m] !== undefined);
+      const ctx = document.getElementById('dynamicsChart').getContext('2d');
+      if (dynChartInst) dynChartInst.destroy();
+
+      dynChartInst = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: valid.map(r => r.date),
+          datasets: [{
+            label: meta.title,
+            data: valid.map(r => r[m]),
+            borderColor: meta.color,
+            backgroundColor: meta.color + '18',
+            fill: true,
+            borderWidth: 2,
+            pointRadius: 3,
+            pointHoverRadius: 5.5,
+            tension: 0.28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (evt, els) => {
+            if (els.length) openDrawer(valid[els[0].index].id);
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#161615',
+              padding: 10,
+              callbacks: {
+                label: (c) => {
+                  const r = valid[c.dataIndex];
+                  return ` ${c.raw}${meta.unit} · ${r.distKm.toFixed(2)} km (${fmtPace(r.pace)}/km)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#9C9A92', font: { size: 11 }, maxTicksLimit: 10 } },
+            y: { grid: { color: 'rgba(22,22,21,0.06)' }, ticks: { color: '#9C9A92', font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // --- 6. Complete Archive Table ---
+    function renderArchiveTable(runs) {
+      let list = [...runs];
+      if (state.distFilter !== 'all') {
+        const minD = Number(state.distFilter);
+        list = list.filter(r => r.distKm >= minD);
+      }
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        list = list.filter(r => {
+          const n = state.notes[r.id] || {};
+          const blob = `${r.date} ${getRegionName(r)} ${n.shoe || ''} ${n.feeling || ''} ${n.text || ''}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+
+      list.sort((a, b) => {
+        switch (state.sort) {
+          case 'date_asc': return a.startTs - b.startTs;
+          case 'dist_desc': return b.distKm - a.distKm;
+          case 'pace_asc': return (a.pace || 99) - (b.pace || 99);
+          case 'hr_asc': return (a.hrAvg || 999) - (b.hrAvg || 999);
+          case 'cad_desc': return (b.cadence || 0) - (a.cadence || 0);
+          default: return b.startTs - a.startTs;
+        }
+      });
+
+      const tbody = document.getElementById('archiveTableBody');
+      const emptyEl = document.getElementById('archiveEmpty');
+      tbody.innerHTML = '';
+
+      if (!list.length) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      list.forEach(r => {
+        const n = state.notes[r.id] || {};
+        const noteTag = n.shoe || n.feeling
+          ? `<span class="inline-block px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#686761] text-[11px] truncate max-w-[140px]">${escapeHtml(n.shoe || n.feeling)}</span>`
+          : `<span class="text-[#C2C0B8] text-[11px]">${getRegionName(r)}</span>`;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[#FAF9F6] transition cursor-pointer group';
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="font-medium text-[#161615]">${r.date}</div>
+            <div class="text-[11px] text-[#9C9A92]">${r.time}</div>
+          </td>
+          <td class="py-3.5 px-3 font-medium text-[#161615]">${r.distKm.toFixed(2)} <span class="text-[11px] font-normal text-[#9C9A92]">km</span></td>
+          <td class="py-3.5 px-3 text-[#686761]">${fmtDur(r.durMin)}</td>
+          <td class="py-3.5 px-3 font-medium text-[#C25934]">${fmtPace(r.pace)}</td>
+          <td class="py-3.5 px-3 text-[#686761]">${r.hrAvg ? `${Math.round(r.hrAvg)} / <span class="text-[#9C9A92]">${Math.round(r.hrMax || 0)}</span>` : '—'}</td>
+          <td class="py-3.5 px-3 text-[#686761] hidden sm:table-cell">${r.cadence ? `${Math.round(r.cadence)} spm` : '—'}</td>
+          <td class="py-3.5 px-3 text-[#686761] hidden md:table-cell">${r.power ? `${Math.round(r.power)}W` : '—'} · ${r.gct ? `${Math.round(r.gct)}ms` : '—'}</td>
+          <td class="py-3.5 px-3 hidden lg:table-cell">${noteTag}</td>
+          <td class="py-3.5 px-4 text-right">
+            <span class="text-xs text-[#9C9A92] group-hover:text-[#161615] transition">查看 &rarr;</span>
+          </td>
+        `;
+        tr.addEventListener('click', () => openDrawer(r.id));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    // --- 7. Single Run Detail Drawer ---
+    function openDrawer(runId) {
+      const r = RUNNING_DATA.runs.find(x => x.id === runId);
+      if (!r) return;
+      state.selectedRunId = runId;
+
+      const overlay = document.getElementById('drawerOverlay');
+      const panel = document.getElementById('drawerPanel');
+      overlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        overlay.classList.remove('opacity-0');
+        panel.classList.remove('translate-x-full');
+      });
+
+      document.getElementById('drDateLabel').textContent = `${r.date} · ${r.time} · ${getRegionName(r)}`;
+      document.getElementById('drTitle').textContent = `${r.distKm.toFixed(2)} km 户外跑步 · ${fmtPace(r.pace)} /km`;
+
+      // Core metrics
+      const metrics = [
+        { k: '用时', v: fmtDur(r.durMin) },
+        { k: '平均配速', v: `${fmtPace(r.pace)} /km` },
+        { k: '平均/最高心率', v: r.hrAvg ? `${Math.round(r.hrAvg)} / ${Math.round(r.hrMax || 0)}` : '—' },
+        { k: '平均步频', v: r.cadence ? `${Math.round(r.cadence)} spm` : '—' },
+        { k: '步幅 / 触地', v: r.stride ? `${r.stride.toFixed(2)}m · ${Math.round(r.gct || 0)}ms` : '—' },
+        { k: '功率 / 垂直振幅', v: r.power ? `${Math.round(r.power)}W · ${r.vo ? r.vo.toFixed(1) : '—'}cm` : '—' }
+      ];
+      document.getElementById('drCoreMetrics').innerHTML = metrics.map(m => `
+        <div class="card p-3">
+          <div class="text-[10px] text-[#9C9A92] uppercase tracking-wider">${m.k}</div>
+          <div class="text-sm font-semibold text-[#161615] mt-1 tabular">${m.v}</div>
+        </div>
+      `).join('');
+
+      // Meta pills
+      const pills = [];
+      if (r.kcal) pills.push(`活动消耗 ${Math.round(r.kcal)} kcal`);
+      if (r.steps) pills.push(`总步数 ${r.steps.toLocaleString()}`);
+      if (r.elevM !== null) pills.push(`累计爬升 ${r.elevM.toFixed(1)} m`);
+      if (r.tempC !== null) pills.push(`气温 ${r.tempC.toFixed(1)}°C`);
+      if (r.humidity !== null) pills.push(`湿度 ${Math.round(r.humidity)}%`);
+      document.getElementById('drMetaStrip').innerHTML = pills.map(t =>
+        `<span class="px-2.5 py-1 rounded-full bg-white border border-[rgba(22,22,21,0.08)] tabular">${t}</span>`
+      ).join('');
+
+      // Drawer Leaflet Map
+      setTimeout(() => {
+        if (!drawerMap) {
+          drawerMap = L.map('drawerMap', { zoomControl: true, attributionControl: false });
+          L.tileLayer(ESRI_LIGHT_TILES, { maxZoom: 17 }).addTo(drawerMap);
+          drawerRouteLayer = L.layerGroup().addTo(drawerMap);
+        }
+        drawerMap.invalidateSize();
+        drawerRouteLayer.clearLayers();
+        if (r.route && r.route.length >= 2) {
+          const latlngs = r.route.map(p => [p[0], p[1]]);
+          const poly = L.polyline(latlngs, { color: '#C25934', weight: 3.5, opacity: 0.92 }).addTo(drawerRouteLayer);
+          L.circleMarker(latlngs[0], { radius: 5, fillColor: '#3D7A5A', color: '#fff', weight: 2, fillOpacity: 1 }).bindTooltip('起点').addTo(drawerRouteLayer);
+          L.circleMarker(latlngs[latlngs.length - 1], { radius: 5, fillColor: '#161615', color: '#fff', weight: 2, fillOpacity: 1 }).bindTooltip('终点').addTo(drawerRouteLayer);
+          drawerMap.fitBounds(poly.getBounds(), { padding: [22, 22], maxZoom: 16 });
+        }
+      }, 180);
+
+      // Drawer HR Chart + Zones
+      const hrSec = document.getElementById('drHrSection');
+      if (r.hrSeries && r.hrSeries.length > 2) {
+        hrSec.classList.remove('hidden');
+        document.getElementById('drHrRange').textContent = `最低 ${Math.round(r.hrMin || 0)} · 均值 ${Math.round(r.hrAvg || 0)} · 最高 ${Math.round(r.hrMax || 0)} bpm`;
+        const hctx = document.getElementById('drawerHrChart').getContext('2d');
+        if (drawerHrChartInst) drawerHrChartInst.destroy();
+        drawerHrChartInst = new Chart(hctx, {
+          type: 'line',
+          data: {
+            labels: r.hrSeries.map(p => `${p[0].toFixed(1)}m`),
+            datasets: [{
+              label: '心率 (bpm)',
+              data: r.hrSeries.map(p => p[1]),
+              borderColor: '#C25934',
+              backgroundColor: 'rgba(194, 89, 52, 0.10)',
+              fill: true,
+              borderWidth: 1.8,
+              pointRadius: 0,
+              tension: 0.25
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: '#161615', padding: 8 } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#9C9A92', font: { size: 10 }, maxTicksLimit: 6 } },
+              y: { grid: { color: 'rgba(22,22,21,0.06)' }, ticks: { color: '#9C9A92', font: { size: 10 } } }
+            }
+          }
+        });
+
+        const zMeta = [
+          { name: 'Z1 热身 (<125)', color: '#B8C4CC' },
+          { name: 'Z2 轻松有氧 (125–142)', color: '#7EA590' },
+          { name: 'Z3 进阶有氧 (142–158)', color: '#D9A760' },
+          { name: 'Z4 乳酸阈值 (158–172)', color: '#D4764E' },
+          { name: 'Z5 极限冲刺 (≥172)', color: '#9E3223' }
+        ];
+        document.getElementById('drHrZones').innerHTML = (r.hrZones || []).map((pct, i) => `
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="w-36 text-[#686761] shrink-0">${zMeta[i].name}</span>
+            <div class="flex-1 h-2 bg-[#EFECE6] rounded-full overflow-hidden">
+              <div style="width:${pct}%;background:${zMeta[i].color}" class="h-full rounded-full"></div>
+            </div>
+            <span class="w-10 text-right tabular text-[#686761]">${pct}%</span>
+          </div>
+        `).join('');
+      } else {
+        hrSec.classList.add('hidden');
+      }
+
+      // Splits
+      const spSec = document.getElementById('drSplitsSection');
+      if (r.splits && r.splits.length) {
+        spSec.classList.remove('hidden');
+        const paces = r.splits.map(s => s.pace);
+        const minP = Math.min(...paces);
+        const maxP = Math.max(...paces);
+        document.getElementById('drSplitsList').innerHTML = r.splits.map(s => {
+          const ratio = maxP > minP ? 1 - (s.pace - minP) / (maxP - minP) : 0.7;
+          const barW = Math.round(35 + ratio * 65);
+          const isBest = s.pace === minP && r.splits.length > 1;
+          return `
+            <div class="flex items-center gap-3 text-xs tabular">
+              <span class="w-12 text-[#686761]">第 ${s.km} 段</span>
+              <div class="flex-1 h-2.5 bg-[#EFECE6] rounded-full overflow-hidden">
+                <div style="width:${barW}%;background:${isBest ? '#C25934' : '#161615'}" class="h-full rounded-full opacity-80"></div>
+              </div>
+              <span class="w-14 text-right font-medium ${isBest ? 'text-[#C25934]' : 'text-[#161615]'}">${fmtPace(s.pace)}</span>
+            </div>
+          `;
+        }).join('');
+      } else {
+        spSec.classList.add('hidden');
+      }
+
+      // Load saved note
+      const note = state.notes[r.id] || {};
+      document.getElementById('noteShoeInput').value = note.shoe || '';
+      document.getElementById('noteFeelingInput').value = note.feeling || '';
+      document.getElementById('noteTextInput').value = note.text || '';
+      document.getElementById('noteSavedBadge').classList.add('opacity-0');
+    }
+
+    function closeDrawer() {
+      const overlay = document.getElementById('drawerOverlay');
+      const panel = document.getElementById('drawerPanel');
+      overlay.classList.add('opacity-0');
+      panel.classList.add('translate-x-full');
+      setTimeout(() => overlay.classList.add('hidden'), 240);
+    }
+
+    // --- Render All ---
+    function renderAll() {
+      const runs = getScopedRuns();
+      renderOverview(runs);
+      renderMainMap(runs);
+      renderTrendChart(runs);
+      renderDynamics(runs);
+      renderArchiveTable(runs);
+    }
+
+    // --- Event Wiring ---
+    function bindEvents() {
+      // Scope buttons
+      document.querySelectorAll('#scopeFilters .pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#scopeFilters .pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.scope = btn.dataset.scope;
+          renderAll();
+        });
+      });
+
+      // Region buttons
+      document.querySelectorAll('#regionBtns .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#regionBtns .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.region = btn.dataset.region;
+          renderMainMap(getScopedRuns());
+        });
+      });
+
+      // Trend tabs
+      document.querySelectorAll('#trendTabs .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#trendTabs .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.trendTab = btn.dataset.tab;
+          renderTrendChart(getScopedRuns());
+        });
+      });
+
+      // Fitness sub-tabs
+      document.querySelectorAll('#fitnessSubToggle .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#fitnessSubToggle .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.fitnessMetric = btn.dataset.fmetric;
+          renderTrendChart(getScopedRuns());
+        });
+      });
+
+      // Dynamics metric tabs
+      document.querySelectorAll('#dynMetricTabs .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#dynMetricTabs .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.dynMetric = btn.dataset.dmetric;
+          renderDynamics(getScopedRuns());
+        });
+      });
+
+      // Archive filters
+      document.getElementById('searchInput').addEventListener('input', e => {
+        state.search = e.target.value;
+        renderArchiveTable(getScopedRuns());
+      });
+      document.getElementById('distFilter').addEventListener('change', e => {
+        state.distFilter = e.target.value;
+        renderArchiveTable(getScopedRuns());
+      });
+      document.getElementById('sortSelect').addEventListener('change', e => {
+        state.sort = e.target.value;
+        renderArchiveTable(getScopedRuns());
+      });
+
+      // Drawer close
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      document.getElementById('drawerOverlay').addEventListener('click', e => {
+        if (e.target === document.getElementById('drawerOverlay')) closeDrawer();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeDrawer();
+      });
+
+      // Save Note
+      document.getElementById('saveNoteBtn').addEventListener('click', () => {
+        if (!state.selectedRunId) return;
+        state.notes[state.selectedRunId] = {
+          shoe: document.getElementById('noteShoeInput').value.trim(),
+          feeling: document.getElementById('noteFeelingInput').value.trim(),
+          text: document.getElementById('noteTextInput').value.trim()
+        };
+        persistNotes();
+        const badge = document.getElementById('noteSavedBadge');
+        badge.classList.remove('opacity-0');
+        setTimeout(() => badge.classList.add('opacity-0'), 1800);
+        renderArchiveTable(getScopedRuns());
+        showToast('跑步备注已保存到本地');
+      });
+
+      document.getElementById('exportNotesBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.notes, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'notes.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已导出 notes.json，可覆盖上传到仓库永久保存');
+      });
+    }
+
+    // --- Boot ---
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (window.lucide) lucide.createIcons();
+      try {
+        const res = await fetch('./data.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        RUNNING_DATA = await res.json();
+      } catch (err) {
+        document.getElementById('scopeSummary').textContent = '未能读取 data.json（请通过 GitHub Pages 或本地 HTTP 服务访问）';
+        return;
+      }
+      // Merge repo notes.json (if present) with localStorage notes (local overrides repo)
+      try {
+        const nres = await fetch('./notes.json', { cache: 'no-cache' });
+        if (nres.ok) {
+          const repoNotes = await nres.json();
+          state.notes = Object.assign({}, repoNotes, state.notes);
+        }
+      } catch (e) {}
+
+      renderHeatmap();
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
