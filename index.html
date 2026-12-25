@@ -175,12 +175,13 @@
         <span class="w-2.5 h-2.5 rounded-full bg-[#C25934] shrink-0"></span>
         <div class="truncate">
           <span class="font-semibold tracking-tight text-[15px] text-[#161615]">RUNNING ARCHIVE</span>
-          <span class="hidden sm:inline text-xs text-[#9C9A92] ml-2 tabular">2025 — 2026</span>
+          <span id="headerYearSpan" class="hidden sm:inline text-xs text-[#9C9A92] ml-2 tabular">2025 — 2026</span>
         </div>
       </div>
 
       <nav class="hidden md:flex items-center gap-1 text-[13px] text-[#686761]">
         <a href="#overview" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">总览</a>
+        <a href="#coach" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">跑步指导</a>
         <a href="#routes" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">足迹</a>
         <a href="#trends" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">趋势与体能</a>
         <a href="#dynamics" class="px-3 py-1.5 rounded-full hover:bg-black/5 hover:text-[#161615] transition">跑姿</a>
@@ -202,7 +203,7 @@
     <section id="overview" class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p class="micro-label mb-1.5">PERSONAL RUNNING JOURNAL · APPLE WATCH DATA</p>
+          <p class="micro-label mb-1.5">PERSONAL RUNNING JOURNAL · APPLE WATCH &amp; STRAVA</p>
           <h1 class="text-2xl sm:text-[32px] font-semibold tracking-tight text-[#161615] leading-tight">
             每一次出发，都有迹可循
           </h1>
@@ -325,11 +326,130 @@
       </div>
     </section>
 
+    <!-- Section 1.5: Next Run Coaching & Half Marathon Progression -->
+    <section id="coach" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p class="micro-label mb-1">NEXT RUN PRESCRIPTION · 5K → 10K → HALF MARATHON</p>
+          <h2 class="text-xl font-semibold tracking-tight text-[#161615]">下一次跑步 · 训练处方</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[#686761]">
+          <span id="coachSyncBadge" class="px-2.5 py-1 rounded-full bg-white border border-[rgba(22,22,21,0.08)] tabular">—</span>
+          <button type="button" id="toggleMaxHrBtn" class="sub-pill">校准最大心率</button>
+        </div>
+      </div>
+
+      <!-- Optional inline Max HR calibration bar -->
+      <div id="maxHrCalibBar" class="hidden card p-4 bg-[#FAF9F6] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="text-[#686761]">
+          当前储备心率算法基准：静息心率 <b id="calibRhr" class="text-[#161615] tabular">—</b> bpm · 最大心率
+          <input id="maxHrInput" type="number" min="155" max="215" class="w-16 mx-1 px-2 py-1 rounded-md bg-white border border-[rgba(22,22,21,0.16)] text-[#161615] tabular font-medium focus:outline-none focus:border-[#C25934]" />
+          bpm（默认由历史峰值自动估算）
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="resetMaxHrBtn" class="text-[#686761] hover:text-[#161615] underline underline-offset-2">恢复自动估算</button>
+          <button type="button" id="saveMaxHrBtn" class="px-3.5 py-1.5 rounded-full bg-[#161615] text-white hover:bg-[#C25934] transition">保存</button>
+        </div>
+      </div>
+
+      <div class="card p-5 sm:p-6 space-y-5">
+        <!-- Controls Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[rgba(22,22,21,0.07)]">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="flex items-center gap-1.5" id="coachFeelBtns">
+              <span class="text-[11px] text-[#9C9A92] mr-0.5">今日状态</span>
+              <button type="button" class="sub-pill" data-feel="fresh">状态好</button>
+              <button type="button" class="sub-pill active" data-feel="normal">一般</button>
+              <button type="button" class="sub-pill" data-feel="tired">偏累</button>
+            </div>
+            <div class="flex items-center gap-1.5" id="coachDurBtns">
+              <span class="text-[11px] text-[#9C9A92] mr-0.5">可用时间</span>
+              <button type="button" class="sub-pill" data-dur="short">15–20分</button>
+              <button type="button" class="sub-pill active" data-dur="standard">30–35分</button>
+              <button type="button" class="sub-pill" data-dur="long">45分+</button>
+            </div>
+          </div>
+
+          <button type="button" id="coachCycleBtn"
+            class="inline-flex items-center gap-1.5 text-xs px-3.5 py-1.5 rounded-full border border-[rgba(22,22,21,0.14)] text-[#161615] bg-[#FAF9F6] hover:border-[#C25934] hover:text-[#C25934] transition cursor-pointer">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+            换一个课型
+          </button>
+        </div>
+
+        <!-- Prescription Headline -->
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="coachTypeBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium">—</span>
+              <span id="coachStageBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] bg-[#EFECE6] text-[#686761]">—</span>
+            </div>
+            <h3 id="coachTitle" class="text-lg sm:text-xl font-semibold text-[#161615] tracking-tight">—</h3>
+            <p id="coachReason" class="text-xs sm:text-[13px] text-[#686761] leading-relaxed">—</p>
+          </div>
+        </div>
+
+        <!-- 4 Core Prescription Metrics -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-[#FAF9F6] border border-[rgba(22,22,21,0.06)] p-4">
+            <div class="micro-label">建议距离 / 时长</div>
+            <div id="coachDistVal" class="font-serif-num text-2xl sm:text-[26px] text-[#161615] mt-1.5 leading-none">—</div>
+            <div id="coachDistSub" class="text-[11px] text-[#686761] mt-2 tabular">—</div>
+          </div>
+          <div class="rounded-xl bg-[#FAF9F6] border border-[rgba(22,22,21,0.06)] p-4">
+            <div class="micro-label">目标配速区间</div>
+            <div id="coachPaceVal" class="font-serif-num text-2xl sm:text-[26px] text-[#C25934] mt-1.5 leading-none">—</div>
+            <div id="coachPaceSub" class="text-[11px] text-[#686761] mt-2 tabular">—</div>
+          </div>
+          <div class="rounded-xl bg-[#FAF9F6] border border-[rgba(22,22,21,0.06)] p-4">
+            <div class="micro-label">目标心率（实测数值）</div>
+            <div id="coachHrVal" class="font-serif-num text-2xl sm:text-[26px] text-[#161615] mt-1.5 leading-none">—</div>
+            <div id="coachHrSub" class="text-[11px] text-[#686761] mt-2 tabular">—</div>
+          </div>
+          <div class="rounded-xl bg-[#FAF9F6] border border-[rgba(22,22,21,0.06)] p-4">
+            <div class="micro-label">目标步频与跑姿</div>
+            <div id="coachCadVal" class="font-serif-num text-2xl sm:text-[26px] text-[#161615] mt-1.5 leading-none">—</div>
+            <div id="coachCadSub" class="text-[11px] text-[#686761] mt-2">—</div>
+          </div>
+        </div>
+
+        <!-- Structured Workout Segments -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="micro-label">分段执行结构 · 可直接照设 APPLE WATCH 自定义体能训练</span>
+            <span id="coachFormTip" class="hidden sm:inline text-[11px] text-[#686761]">—</span>
+          </div>
+          <div id="coachSegments" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Half Marathon Progression & Local Completion Fallback -->
+        <div class="pt-4 border-t border-[rgba(22,22,21,0.07)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-2 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5" id="coachStageTabs">
+              <span class="text-[11px] text-[#9C9A92] mr-1">半马进阶路线</span>
+              <button type="button" class="sub-pill" data-stage="5k">阶段一 · 5K 提速</button>
+              <button type="button" class="sub-pill" data-stage="10k">阶段二 · 10K 耐力</button>
+              <button type="button" class="sub-pill" data-stage="hm">阶段三 · 半马备赛</button>
+            </div>
+            <p id="coachMilestoneText" class="text-[11px] text-[#686761] leading-relaxed">—</p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="coachDoneBtn"
+              class="inline-flex items-center gap-1.5 text-xs px-4 py-2 rounded-full bg-[#161615] text-white hover:bg-[#C25934] transition cursor-pointer">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              跑完了 · 推进下一课
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Section 2: Interactive GPX Footprint Map -->
     <section id="routes" class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p class="micro-label mb-1">FOOTPRINT ATLAS · 48 GPX ROUTES</p>
+          <p id="routesMicroLabel" class="micro-label mb-1">FOOTPRINT ATLAS · GPX ROUTES</p>
           <h2 class="text-xl font-semibold tracking-tight text-[#161615]">路线足迹地图</h2>
         </div>
         <div class="flex flex-wrap items-center gap-1.5" id="regionBtns">
@@ -464,6 +584,7 @@
             <option value="3">≥ 3 km</option>
             <option value="4">≥ 4 km</option>
             <option value="5">≥ 5 km</option>
+            <option value="8">≥ 8 km</option>
           </select>
 
           <select id="sortSelect"
@@ -505,8 +626,8 @@
 
   <footer class="border-t border-[rgba(22,22,21,0.08)] py-8 text-center text-xs text-[#9C9A92]">
     <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span>RUNNING ARCHIVE · 数据源自 Apple Health 导出包</span>
-      <span class="tabular">48 次户外跑步 · 全轨迹与心率曲线已本地化</span>
+      <span>RUNNING ARCHIVE · 数据源自 Apple Health 与 Strava 自动同步</span>
+      <span id="footerStatsSpan" class="tabular">全轨迹与心率曲线已本地化</span>
     </div>
   </footer>
 
@@ -609,19 +730,42 @@
       distFilter: 'all',
       sort: 'date_desc',
       selectedRunId: null,
-      notes: {}
+      notes: {},
+      coach: {
+        feel: 'normal',       // 'fresh' | 'normal' | 'tired'
+        dur: 'standard',      // 'short' | 'standard' | 'long'
+        typeOverride: null,   // null | 'interval' | 'tempo' | 'easy' | 'progression'
+        stageOverride: null,  // null | '5k' | '10k' | 'hm'
+        maxHrOverride: null,
+        lastCheckin: null     // { ts, date, type }
+      }
     };
 
     // Safe localStorage load
     const STORAGE_KEY = 'running_archive_notes_v1';
+    const COACH_STORAGE_KEY = 'running_archive_coach_v1';
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) state.notes = JSON.parse(saved);
     } catch (e) {}
+    try {
+      const savedCoach = localStorage.getItem(COACH_STORAGE_KEY);
+      if (savedCoach) {
+        const parsed = JSON.parse(savedCoach);
+        if (parsed.maxHrOverride) state.coach.maxHrOverride = Number(parsed.maxHrOverride);
+        if (parsed.lastCheckin) state.coach.lastCheckin = parsed.lastCheckin;
+      }
+    } catch (e) {}
 
     function persistNotes() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes)); } catch (e) {}
+    }
+    function persistCoach() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
+        localStorage.setItem(COACH_STORAGE_KEY, JSON.stringify({
+          maxHrOverride: state.coach.maxHrOverride,
+          lastCheckin: state.coach.lastCheckin
+        }));
       } catch (e) {}
     }
 
@@ -655,7 +799,7 @@
       el.textContent = msg;
       el.classList.remove('opacity-0');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2200);
+      showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2400);
     }
 
     function getRegionKey(run) {
@@ -676,6 +820,7 @@
 
     function getScopedRuns() {
       const all = RUNNING_DATA.runs;
+      if (!all.length) return [];
       if (state.scope === 'all') return all;
       if (state.scope === '2026') return all.filter(r => r.date.startsWith('2026'));
       if (state.scope === '5k') return all.filter(r => r.distKm >= 4.8);
@@ -727,8 +872,15 @@
         document.getElementById('scopeSummary').textContent = '当前范围暂无记录';
       }
 
-      // PBs (computed on all runs for true archive PBs)
       const allRuns = RUNNING_DATA.runs;
+      if (allRuns.length) {
+        const y0 = allRuns[0].date.slice(0, 4);
+        const y1 = allRuns[allRuns.length - 1].date.slice(0, 4);
+        document.getElementById('headerYearSpan').textContent = y0 === y1 ? y0 : `${y0} — ${y1}`;
+        document.getElementById('routesMicroLabel').textContent = `FOOTPRINT ATLAS · ${allRuns.filter(r => r.route && r.route.length > 1).length} GPX ROUTES`;
+        document.getElementById('footerStatsSpan').textContent = `${allRuns.length} 次跑步记录 · 全轨迹与心率曲线已本地化`;
+      }
+
       const longest = [...allRuns].sort((a, b) => b.distKm - a.distKm)[0];
       const fastestAll = allRuns.filter(r => r.distKm >= 1 && r.pace).sort((a, b) => a.pace - b.pace)[0];
       const best5k = allRuns.filter(r => r.distKm >= 4.8 && r.pace).sort((a, b) => a.pace - b.pace)[0];
@@ -750,6 +902,319 @@
       }
     }
 
+    // --- 1.5 Next Run Coaching Engine (5K -> 10K -> Half Marathon) ---
+    const WORKOUT_ORDER = ['interval', 'easy', 'tempo', 'progression'];
+
+    function computeCoachProfile() {
+      const runs = RUNNING_DATA.runs || [];
+      const rhrArr = RUNNING_DATA.restingHRMonthly || [];
+      const rhr = rhrArr.length ? Math.round(rhrArr[rhrArr.length - 1].val) : 58;
+
+      const observedMax = runs.reduce((m, r) => Math.max(m, r.hrMax || 0), 0);
+      const autoMaxHr = Math.min(200, Math.max(178, observedMax > 140 ? Math.round(observedMax + 5) : 186));
+      const maxHr = state.coach.maxHrOverride || autoMaxHr;
+
+      const hrAt = (pct) => Math.round(rhr + (maxHr - rhr) * pct);
+
+      // Reference solid pace from recent 120 days (>= 3km)
+      const latestRun = runs[runs.length - 1] || null;
+      const cutoff120 = latestRun ? latestRun.startTs - 120 * 86400 : 0;
+      let solidRuns = runs.filter(r => r.startTs >= cutoff120 && r.distKm >= 3.0 && r.pace && r.pace > 3.5 && r.pace < 10);
+      if (solidRuns.length < 2) {
+        solidRuns = runs.filter(r => r.distKm >= 2.5 && r.pace && r.pace > 3.5 && r.pace < 10);
+      }
+      solidRuns.sort((a, b) => a.pace - b.pace);
+      let refPace = 6.15;
+      if (solidRuns.length) {
+        const topN = solidRuns.slice(0, Math.min(3, solidRuns.length));
+        refPace = topN.reduce((s, r) => s + r.pace, 0) / topN.length;
+      }
+
+      // Auto-detect stage based on recent 60 days from latest run
+      const cutoff60 = latestRun ? latestRun.startTs - 60 * 86400 : 0;
+      const recent60 = runs.filter(r => r.startTs >= cutoff60);
+      const runsOver7k = recent60.filter(r => r.distKm >= 7.0).length;
+      const runsOver12k = recent60.filter(r => r.distKm >= 11.5).length;
+      const maxRecentDist = recent60.reduce((m, r) => Math.max(m, r.distKm), 0);
+
+      let autoStage = '5k';
+      if (runsOver12k >= 2) autoStage = 'hm';
+      else if (runsOver7k >= 2) autoStage = '10k';
+
+      // Recent cadence / form tip
+      const recent5 = runs.slice(-5);
+      const recentCad = avgOf(recent5, 'cadence');
+      const recentGct = avgOf(recent5, 'gct');
+      let formTip = '保持核心稳定、微前倾，落地尽量落在重心下方。';
+      if (recentCad && recentCad < 170) {
+        formTip = `近 5 次均步频 ${Math.round(recentCad)} spm 略偏低，本次重点尝试小步高频、减少跨大步。`;
+      } else if (recentGct && recentGct > 275) {
+        formTip = `近期平均触地 ${Math.round(recentGct)} ms，加速段注意加快扒地离地节奏。`;
+      } else if (recentCad) {
+        formTip = `近期步频稳定在 ${Math.round(recentCad)} spm，节奏很好，变速时优先提频而非猛跨步。`;
+      }
+
+      // Check freshness & last completed activity (Strava/Apple Health vs local check-in)
+      const nowSec = Math.floor(Date.now() / 1000);
+      let lastTs = latestRun ? latestRun.startTs : 0;
+      let lastDate = latestRun ? latestRun.date : '—';
+      let lastWasQuality = latestRun ? ((latestRun.hrAvg || 0) >= hrAt(0.79)) : false;
+      let lastTypeHint = lastWasQuality ? 'tempo' : 'easy';
+      let fromCheckin = false;
+
+      if (state.coach.lastCheckin && state.coach.lastCheckin.ts > lastTs) {
+        lastTs = state.coach.lastCheckin.ts;
+        lastDate = state.coach.lastCheckin.date;
+        lastTypeHint = state.coach.lastCheckin.type;
+        lastWasQuality = (lastTypeHint === 'interval' || lastTypeHint === 'tempo');
+        fromCheckin = true;
+      }
+
+      const daysSince = lastTs ? Math.max(0, Math.floor((nowSec - lastTs) / 86400)) : 0;
+
+      // Determine recommended workout type
+      let recType = 'interval';
+      if (state.coach.feel === 'tired') {
+        recType = 'easy';
+      } else if (daysSince >= 6 && state.coach.feel !== 'fresh') {
+        recType = 'easy';
+      } else if (fromCheckin) {
+        const idx = WORKOUT_ORDER.indexOf(lastTypeHint);
+        recType = WORKOUT_ORDER[(idx + 1) % WORKOUT_ORDER.length];
+      } else if (lastWasQuality) {
+        recType = (runs.length % 2 === 0) ? 'easy' : 'progression';
+      } else {
+        recType = (runs.length % 2 === 0) ? 'interval' : 'tempo';
+      }
+
+      return {
+        rhr, maxHr, autoMaxHr, hrAt, refPace,
+        autoStage, runsOver7k, runsOver12k, maxRecentDist,
+        formTip, latestRun, lastDate, daysSince, fromCheckin, recType
+      };
+    }
+
+    function buildPrescription(profile, type, stage, durKey, feel) {
+      const { hrAt, refPace } = profile;
+      const stageScale = stage === 'hm' ? 1.35 : (stage === '10k' ? 1.18 : 1.0);
+      const durScale = durKey === 'short' ? 0.62 : (durKey === 'long' ? 1.42 : 1.0);
+      const feelAdj = feel === 'tired' ? -3 : (feel === 'fresh' ? 2 : 0);
+
+      const pEasyLo = refPace + 0.72, pEasyHi = refPace + 1.12;
+      const pTempoLo = refPace + 0.08, pTempoHi = refPace + 0.28;
+      const pIntLo = Math.max(3.6, refPace - 0.35), pIntHi = Math.max(3.8, refPace - 0.14);
+
+      const hrEasy = [hrAt(0.62) + feelAdj, hrAt(0.72) + feelAdj, hrAt(0.75) + feelAdj];
+      const hrTempo = [hrAt(0.80) + feelAdj, hrAt(0.87) + feelAdj, hrAt(0.89) + feelAdj];
+      const hrInt = [hrAt(0.86) + feelAdj, hrAt(0.93) + feelAdj, hrAt(0.96) + feelAdj];
+      const hrProgFast = [hrAt(0.78) + feelAdj, hrAt(0.85) + feelAdj, hrAt(0.87) + feelAdj];
+
+      const stageNames = {
+        '5k': '阶段一 · 5K 提速打底',
+        '10k': '阶段二 · 10K 速度耐力',
+        'hm': '阶段三 · 半马耐力构建'
+      };
+
+      if (type === 'interval') {
+        const repDist = stage === '5k' ? 400 : (stage === '10k' ? 600 : 800);
+        const recDist = repDist === 400 ? 200 : 300;
+        const baseReps = repDist === 400 ? 5 : (repDist === 600 ? 4 : 4);
+        const reps = Math.max(3, Math.round(baseReps * durScale));
+        const wuKm = durKey === 'short' ? 0.8 : 1.0;
+        const cdKm = durKey === 'short' ? 0.6 : 0.8;
+        const mainKm = (reps * (repDist + recDist)) / 1000;
+        const totalKm = wuKm + mainKm + cdKm;
+        const estMin = Math.round(totalKm * (refPace + 0.55));
+
+        return {
+          type,
+          badge: '质量课 · 间歇跑',
+          badgeStyle: 'background:rgba(194,89,52,0.12);color:#C25934;',
+          stageLabel: stageNames[stage],
+          title: `${reps} × ${repDist}m 间歇变速跑 · 拉高 5K 速度上限`,
+          distText: `${totalKm.toFixed(1)} km`,
+          distSub: `约 ${estMin} 分钟 · 含热身与冷身`,
+          paceText: `${fmtPace(pIntLo)}–${fmtPace(pIntHi)}`,
+          paceSub: `/km（${repDist}m 快跑段）`,
+          hrText: `${hrInt[0]}–${hrInt[1]}`,
+          hrSub: `bpm · 峰值上限 ≤ ${hrInt[2]}`,
+          cadText: '176–182',
+          cadSub: 'spm · 加快步频带动配速',
+          segments: [
+            { step: '01 热身', title: `${wuKm.toFixed(1)} km 轻松慢跑`, detail: `配速 ${fmtPace(pEasyLo)}–${fmtPace(pEasyHi)} · 心率 ${hrEasy[0]}–${hrEasy[1]} bpm，跑完做 2 组 30 秒高抬腿唤醒。` },
+            { step: '02 主体变速', title: `${reps} 组 × (${repDist}m 快 + ${recDist}m 慢)`, detail: `快跑段 ${fmtPace(pIntLo)}–${fmtPace(pIntHi)}/km（心率 ${hrInt[0]}–${hrInt[1]} bpm）；组间慢跑或快走 ${recDist}m，等心率降到 ${hrEasy[1]} bpm 以下再起下一组。` },
+            { step: '03 冷身', title: `${cdKm.toFixed(1)} km 缓跑 + 拉伸`, detail: `配速放慢到 ${fmtPace(pEasyHi)} 以上，让心率平稳回落至 ${hrEasy[0]} bpm 附近。` }
+          ]
+        };
+      }
+
+      if (type === 'tempo') {
+        const blocks = durKey === 'short' ? 1 : 2;
+        const blockMin = durKey === 'short' ? 10 : Math.round((durKey === 'long' ? 14 : 10) * (stage === 'hm' ? 1.15 : 1.0));
+        const wuMin = durKey === 'short' ? 5 : 7;
+        const cdMin = 5;
+        const recMin = blocks > 1 ? 2 : 0;
+        const totalMin = wuMin + blocks * blockMin + recMin + cdMin;
+        const totalKm = (wuMin + cdMin + recMin) / (pEasyLo + 0.2) + (blocks * blockMin) / ((pTempoLo + pTempoHi) / 2);
+
+        return {
+          type,
+          badge: '质量课 · 乳酸阈值节奏跑',
+          badgeStyle: 'background:rgba(154,99,36,0.12);color:#9A6324;',
+          stageLabel: stageNames[stage],
+          title: `${blocks > 1 ? blocks + ' × ' : ''}${blockMin} 分钟巡航节奏跑 · 强化 10K / 半马抗疲劳`,
+          distText: `${totalKm.toFixed(1)} km`,
+          distSub: `约 ${totalMin} 分钟 · 稳态高质输出`,
+          paceText: `${fmtPace(pTempoLo)}–${fmtPace(pTempoHi)}`,
+          paceSub: '/km（主体巡航段）',
+          hrText: `${hrTempo[0]}–${hrTempo[1]}`,
+          hrSub: `bpm · 控制上限 ≤ ${hrTempo[2]}`,
+          cadText: '174–180',
+          cadSub: 'spm · 呼吸两步一吸两步一呼',
+          segments: [
+            { step: '01 热身', title: `${wuMin} 分钟轻松慢跑`, detail: `配速 ${fmtPace(pEasyLo)}–${fmtPace(pEasyHi)} · 心率稳在 ${hrEasy[0]}–${hrEasy[1]} bpm，充分活动踝膝。` },
+            { step: '02 阈值主体', title: blocks > 1 ? `${blocks} 组 × ${blockMin} 分钟节奏跑` : `连续 ${blockMin} 分钟节奏跑`, detail: `配速咬住 ${fmtPace(pTempoLo)}–${fmtPace(pTempoHi)}/km，心率维持 ${hrTempo[0]}–${hrTempo[1]} bpm（体感“微喘但能说短句”）。${blocks > 1 ? '两组间慢跑恢复 2 分钟。' : ''}` },
+            { step: '03 冷身', title: `${cdMin} 分钟慢跑放松`, detail: `逐步降速至 ${fmtPace(pEasyHi)} 以外，结束后拉伸小腿与股四头肌。` }
+          ]
+        };
+      }
+
+      if (type === 'progression') {
+        const baseKm = 5.0 * stageScale * durScale;
+        const totalKm = Math.max(3.0, Math.round(baseKm * 2) / 2);
+        const easyKm = Math.round(totalKm * 0.68 * 10) / 10;
+        const fastKm = Math.max(0.8, Math.round((totalKm - easyKm - 0.4) * 10) / 10);
+        const cdKm = Math.max(0.4, Math.round((totalKm - easyKm - fastKm) * 10) / 10);
+        const estMin = Math.round(easyKm * ((pEasyLo + pEasyHi) / 2) + fastKm * ((pTempoLo + pTempoHi) / 2) + cdKm * pEasyHi);
+
+        return {
+          type,
+          badge: '耐力课 · 渐进加速跑',
+          badgeStyle: 'background:rgba(70,107,133,0.12);color:#466B85;',
+          stageLabel: stageNames[stage],
+          title: `${totalKm.toFixed(1)} km 渐进加速跑 · 耐力与后程提速二合一`,
+          distText: `${totalKm.toFixed(1)} km`,
+          distSub: `约 ${estMin} 分钟 · 一周两跑高性价比课`,
+          paceText: `${fmtPace(pEasyLo)} → ${fmtPace(pTempoLo)}`,
+          paceSub: '/km（先慢后快逐步提速）',
+          hrText: `${hrEasy[0]} → ${hrProgFast[1]}`,
+          hrSub: `bpm · 后程上限 ≤ ${hrProgFast[2]}`,
+          cadText: '172–178',
+          cadSub: 'spm · 末段提频不散架',
+          segments: [
+            { step: '01 前程有氧', title: `前 ${easyKm.toFixed(1)} km 轻松巡航`, detail: `配速 ${fmtPace(pEasyLo)}–${fmtPace(pEasyHi)}/km，严格把心率压在 ${hrEasy[0]}–${hrEasy[1]} bpm，前半程一定要“收着跑”。` },
+            { step: '02 后程提速', title: `接着 ${fastKm.toFixed(1)} km 渐进加速`, detail: `每公里提速 10–15 秒，最终进入 ${fmtPace(pTempoLo)}–${fmtPace(pTempoHi)}/km，心率顺势抬升至 ${hrProgFast[0]}–${hrProgFast[1]} bpm。` },
+            { step: '03 冷身', title: `最后 ${cdKm.toFixed(1)} km 慢跑收尾`, detail: `放慢脚步调整呼吸，让心率自然降回 ${hrEasy[1]} bpm 以下。` }
+          ]
+        };
+      }
+
+      // Default: 'easy'
+      const baseKm = (stage === 'hm' ? 9.5 : (stage === '10k' ? 7.0 : 5.0)) * durScale;
+      const totalKm = Math.max(2.5, Math.round(baseKm * 2) / 2);
+      const estMin = Math.round(totalKm * ((pEasyLo + pEasyHi) / 2));
+      const wuKm = 0.6;
+      const mainKm = Math.max(1.5, Math.round((totalKm - 1.0) * 10) / 10);
+      const cdKm = Math.max(0.4, Math.round((totalKm - wuKm - mainKm) * 10) / 10);
+
+      return {
+        type: 'easy',
+        badge: '耐力课 · 低心率有氧打底',
+        badgeStyle: 'background:rgba(61,122,90,0.12);color:#3D7A5A;',
+        stageLabel: stageNames[stage],
+        title: `${totalKm.toFixed(1)} km 轻松有氧跑 · 压低心率、筑牢半马底座`,
+        distText: `${totalKm.toFixed(1)} km`,
+        distSub: `约 ${estMin} 分钟 · 全程可轻松交谈`,
+        paceText: `${fmtPace(pEasyLo)}–${fmtPace(pEasyHi)}`,
+        paceSub: '/km（以心率达标优先，慢点没关系）',
+        hrText: `${hrEasy[0]}–${hrEasy[1]}`,
+        hrSub: `bpm · 严格上限 ≤ ${hrEasy[2]}`,
+        cadText: '170–176',
+        cadSub: 'spm · 轻步省力、减少冲击',
+        segments: [
+          { step: '01 温和起步', title: `前 ${wuKm.toFixed(1)} km 慢速启动`, detail: `配速比目标再慢 20 秒，让心率平缓爬升到 ${hrEasy[0]} bpm 左右。` },
+          { step: '02 稳态有氧', title: `主体 ${mainKm.toFixed(1)} km 控心率匀速跑`, detail: `盯住手表心率 ${hrEasy[0]}–${hrEasy[1]} bpm；一旦超过 ${hrEasy[2]} bpm 就主动降速，绝不硬顶配速。` },
+          { step: '03 收尾', title: `最后 ${cdKm.toFixed(1)} km 缓跑 + 走动`, detail: `保持轻快步频收尾，跑完后仍有余力再跑 2 公里就是最佳状态。` }
+        ]
+      };
+    }
+
+    function renderCoach() {
+      const profile = computeCoachProfile();
+      const stage = state.coach.stageOverride || profile.autoStage;
+      const type = state.coach.typeOverride || profile.recType;
+      const plan = buildPrescription(profile, type, stage, state.coach.dur, state.coach.feel);
+
+      // Sync badge & calibration info
+      const syncTag = RUNNING_DATA.lastStravaSync
+        ? `Strava 已同步 · 最新跑步 ${profile.lastDate}（${profile.daysSince} 天前）`
+        : `最新跑步 ${profile.lastDate}（${profile.daysSince} 天前）`;
+      document.getElementById('coachSyncBadge').textContent = profile.fromCheckin
+        ? `已本地打卡推进（${profile.lastDate}）`
+        : syncTag;
+      document.getElementById('calibRhr').textContent = profile.rhr;
+      document.getElementById('maxHrInput').value = profile.maxHr;
+
+      // Headline & rationale
+      const badgeEl = document.getElementById('coachTypeBadge');
+      badgeEl.textContent = plan.badge;
+      badgeEl.setAttribute('style', plan.badgeStyle);
+      document.getElementById('coachStageBadge').textContent = plan.stageLabel + (state.coach.stageOverride ? '（预览）' : '（当前）');
+      document.getElementById('coachTitle').textContent = plan.title;
+
+      let reason = '';
+      if (state.coach.feel === 'tired' && !state.coach.typeOverride) {
+        reason = `检测到你今天状态偏累，自动切换为低心率有氧恢复跑并下调心率上限，先保住跑量习惯不堆疲劳。`;
+      } else if (profile.daysSince >= 6 && type === 'easy' && !state.coach.typeOverride) {
+        reason = `距离上次记录已隔 ${profile.daysSince} 天，优先用轻松有氧唤醒心肺和肌腱，下一次再切回间歇或节奏跑。`;
+      } else if (profile.latestRun) {
+        const lr = profile.latestRun;
+        reason = `基于你近期 5K 参考配速 ${fmtPace(profile.refPace)}/km、静息心率 ${profile.rhr} bpm 与上次记录（${lr.date} · ${lr.distKm.toFixed(2)} km，均心率 ${lr.hrAvg ? Math.round(lr.hrAvg) : '—'} bpm）动态生成。`;
+      } else {
+        reason = '基于你的个人心率与配速基准生成，每周按「质量课 + 耐力课」交替推进。';
+      }
+      document.getElementById('coachReason').textContent = reason;
+
+      // 4 metric tiles
+      document.getElementById('coachDistVal').textContent = plan.distText;
+      document.getElementById('coachDistSub').textContent = plan.distSub;
+      document.getElementById('coachPaceVal').textContent = plan.paceText;
+      document.getElementById('coachPaceSub').textContent = plan.paceSub;
+      document.getElementById('coachHrVal').textContent = plan.hrText;
+      document.getElementById('coachHrSub').textContent = plan.hrSub;
+      document.getElementById('coachCadVal').textContent = plan.cadText;
+      document.getElementById('coachCadSub').textContent = plan.cadSub;
+      document.getElementById('coachFormTip').textContent = profile.formTip;
+
+      // Segments
+      document.getElementById('coachSegments').innerHTML = plan.segments.map(seg => `
+        <div class="rounded-xl border border-[rgba(22,22,21,0.08)] bg-white p-3.5 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="micro-label text-[#C25934]">${seg.step}</span>
+          </div>
+          <div class="text-[13px] font-medium text-[#161615]">${seg.title}</div>
+          <p class="text-[11px] text-[#686761] leading-relaxed">${seg.detail}</p>
+        </div>
+      `).join('');
+
+      // Stage tabs active state & milestone text
+      document.querySelectorAll('#coachStageTabs .sub-pill').forEach(b => {
+        b.classList.toggle('active', b.dataset.stage === stage);
+      });
+      let milestone = '';
+      if (stage === '5k') {
+        milestone = `当前近 60 天单次最长 ${profile.maxRecentDist.toFixed(1)} km（≥7 km 已完成 ${profile.runsOver7k}/2 次）。完成 2 次 7 km 以上稳态跑后自动解锁「阶段二 · 10K 耐力」。`;
+      } else if (stage === '10k') {
+        milestone = `已进入 10K 速度耐力阶段（近 60 天 ≥12 km 已完成 ${profile.runsOver12k}/2 次）。完成 2 次 12 km 耐力跑即可切入「阶段三 · 半马备赛」。`;
+      } else {
+        milestone = `已进入半马耐力构建期！建议赛前 8–10 周尽量从一周 2 跑提升到一周 3 跑，稳步把单次长距离推进至 16–18 km。`;
+      }
+      document.getElementById('coachMilestoneText').textContent = milestone;
+
+      // Store currently shown type for check-in button
+      document.getElementById('coachDoneBtn').dataset.currentType = plan.type;
+    }
+
     // --- 2. Render 2026 Heatmap ---
     function renderHeatmap() {
       const grid = document.getElementById('heatmapGrid');
@@ -765,8 +1230,7 @@
 
       const year = 2026;
       const start = new Date(year, 0, 1);
-      // Align start back to Monday
-      const dayOfWeek = (start.getDay() + 6) % 7; // Mon=0..Sun=6
+      const dayOfWeek = (start.getDay() + 6) % 7;
       const cursor = new Date(year, 0, 1 - dayOfWeek);
       const end = new Date(year, 11, 31);
 
@@ -876,7 +1340,7 @@
       if (bounds.length) {
         mainMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
       }
-      document.getElementById('mapRouteCount').textContent = `当前视角展示 ${filteredByRegion.length} 条 GPX 轨迹`;
+      document.getElementById('mapRouteCount').textContent = `当前视角展示 ${filteredByRegion.filter(r => r.route && r.route.length > 1).length} 条 GPX 轨迹`;
     }
 
     // --- 4. Trends & Fitness Charts ---
@@ -1000,10 +1464,7 @@
             responsive: true,
             maintainAspectRatio: false,
             onClick: (evt, elements) => {
-              if (elements.length) {
-                const idx = elements[0].index;
-                openDrawer(pts[idx].runId);
-              }
+              if (elements.length) openDrawer(pts[elements[0].index].runId);
             },
             plugins: {
               legend: { display: false },
@@ -1039,7 +1500,7 @@
         let labels = [], vals = [], color = '#3D7A5A', unit = '', labelTxt = '';
         if (state.fitnessMetric === 'vo2max') {
           titleEl.textContent = '最大摄氧量 VO₂ Max 演进';
-          descEl.textContent = '共 67 次 Apple Watch 估算记录，反映长期有氧心肺能力变化';
+          descEl.textContent = `共 ${RUNNING_DATA.vo2max.length} 次 Apple Watch 估算记录，反映长期有氧心肺能力变化`;
           labels = RUNNING_DATA.vo2max.map(d => d.date);
           vals = RUNNING_DATA.vo2max.map(d => d.val);
           color = '#3D7A5A';
@@ -1047,7 +1508,7 @@
           labelTxt = 'VO₂ Max';
         } else if (state.fitnessMetric === 'hrr') {
           titleEl.textContent = '运动后 1 分钟心率恢复';
-          descEl.textContent = '共 29 条记录，运动停止后 1 分钟心率下降越多，说明自主神经与心肺恢复越快';
+          descEl.textContent = `共 ${RUNNING_DATA.hrRecovery.length} 条记录，运动停止后 1 分钟心率下降越多，说明自主神经与心肺恢复越快`;
           labels = RUNNING_DATA.hrRecovery.map(d => d.date);
           vals = RUNNING_DATA.hrRecovery.map(d => d.val);
           color = '#466B85';
@@ -1055,7 +1516,7 @@
           labelTxt = '1分钟心率恢复';
         } else {
           titleEl.textContent = '月均静息心率趋势';
-          descEl.textContent = '共 22 个月统计，长期耐力训练往往伴随静息心率稳步下降';
+          descEl.textContent = `共 ${RUNNING_DATA.restingHRMonthly.length} 个月统计，长期耐力训练往往伴随静息心率稳步下降`;
           labels = RUNNING_DATA.restingHRMonthly.map(d => d.month);
           vals = RUNNING_DATA.restingHRMonthly.map(d => d.val);
           color = '#C25934';
@@ -1260,14 +1721,13 @@
       document.getElementById('drDateLabel').textContent = `${r.date} · ${r.time} · ${getRegionName(r)}`;
       document.getElementById('drTitle').textContent = `${r.distKm.toFixed(2)} km 户外跑步 · ${fmtPace(r.pace)} /km`;
 
-      // Core metrics
       const metrics = [
         { k: '用时', v: fmtDur(r.durMin) },
         { k: '平均配速', v: `${fmtPace(r.pace)} /km` },
         { k: '平均/最高心率', v: r.hrAvg ? `${Math.round(r.hrAvg)} / ${Math.round(r.hrMax || 0)}` : '—' },
         { k: '平均步频', v: r.cadence ? `${Math.round(r.cadence)} spm` : '—' },
-        { k: '步幅 / 触地', v: r.stride ? `${r.stride.toFixed(2)}m · ${Math.round(r.gct || 0)}ms` : '—' },
-        { k: '功率 / 垂直振幅', v: r.power ? `${Math.round(r.power)}W · ${r.vo ? r.vo.toFixed(1) : '—'}cm` : '—' }
+        { k: '步幅 / 触地', v: r.stride ? `${r.stride.toFixed(2)}m · ${r.gct ? Math.round(r.gct) + 'ms' : '—'}` : '—' },
+        { k: '功率 / 垂直振幅', v: r.power ? `${Math.round(r.power)}W · ${r.vo ? r.vo.toFixed(1) + 'cm' : '—'}` : '—' }
       ];
       document.getElementById('drCoreMetrics').innerHTML = metrics.map(m => `
         <div class="card p-3">
@@ -1276,18 +1736,17 @@
         </div>
       `).join('');
 
-      // Meta pills
       const pills = [];
       if (r.kcal) pills.push(`活动消耗 ${Math.round(r.kcal)} kcal`);
       if (r.steps) pills.push(`总步数 ${r.steps.toLocaleString()}`);
-      if (r.elevM !== null) pills.push(`累计爬升 ${r.elevM.toFixed(1)} m`);
-      if (r.tempC !== null) pills.push(`气温 ${r.tempC.toFixed(1)}°C`);
-      if (r.humidity !== null) pills.push(`湿度 ${Math.round(r.humidity)}%`);
+      if (r.elevM !== null && r.elevM !== undefined) pills.push(`累计爬升 ${r.elevM.toFixed(1)} m`);
+      if (r.tempC !== null && r.tempC !== undefined) pills.push(`气温 ${r.tempC.toFixed(1)}°C`);
+      if (r.humidity !== null && r.humidity !== undefined) pills.push(`湿度 ${Math.round(r.humidity)}%`);
+      if (r.source) pills.push(`来源 ${r.source}`);
       document.getElementById('drMetaStrip').innerHTML = pills.map(t =>
-        `<span class="px-2.5 py-1 rounded-full bg-white border border-[rgba(22,22,21,0.08)] tabular">${t}</span>`
+        `<span class="px-2.5 py-1 rounded-full bg-white border border-[rgba(22,22,21,0.08)] tabular">${escapeHtml(t)}</span>`
       ).join('');
 
-      // Drawer Leaflet Map
       setTimeout(() => {
         if (!drawerMap) {
           drawerMap = L.map('drawerMap', { zoomControl: true, attributionControl: false });
@@ -1305,7 +1764,6 @@
         }
       }, 180);
 
-      // Drawer HR Chart + Zones
       const hrSec = document.getElementById('drHrSection');
       if (r.hrSeries && r.hrSeries.length > 2) {
         hrSec.classList.remove('hidden');
@@ -1358,7 +1816,6 @@
         hrSec.classList.add('hidden');
       }
 
-      // Splits
       const spSec = document.getElementById('drSplitsSection');
       if (r.splits && r.splits.length) {
         spSec.classList.remove('hidden');
@@ -1383,7 +1840,6 @@
         spSec.classList.add('hidden');
       }
 
-      // Load saved note
       const note = state.notes[r.id] || {};
       document.getElementById('noteShoeInput').value = note.shoe || '';
       document.getElementById('noteFeelingInput').value = note.feeling || '';
@@ -1403,6 +1859,7 @@
     function renderAll() {
       const runs = getScopedRuns();
       renderOverview(runs);
+      renderCoach();
       renderMainMap(runs);
       renderTrendChart(runs);
       renderDynamics(runs);
@@ -1419,6 +1876,78 @@
           state.scope = btn.dataset.scope;
           renderAll();
         });
+      });
+
+      // Coach controls
+      document.querySelectorAll('#coachFeelBtns .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#coachFeelBtns .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.coach.feel = btn.dataset.feel;
+          state.coach.typeOverride = null;
+          renderCoach();
+        });
+      });
+
+      document.querySelectorAll('#coachDurBtns .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#coachDurBtns .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.coach.dur = btn.dataset.dur;
+          renderCoach();
+        });
+      });
+
+      document.getElementById('coachCycleBtn').addEventListener('click', () => {
+        const cur = document.getElementById('coachDoneBtn').dataset.currentType || 'interval';
+        const idx = WORKOUT_ORDER.indexOf(cur);
+        state.coach.typeOverride = WORKOUT_ORDER[(idx + 1) % WORKOUT_ORDER.length];
+        renderCoach();
+      });
+
+      document.querySelectorAll('#coachStageTabs .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.stage;
+          const autoStage = computeCoachProfile().autoStage;
+          state.coach.stageOverride = (target === autoStage) ? null : target;
+          renderCoach();
+        });
+      });
+
+      document.getElementById('toggleMaxHrBtn').addEventListener('click', () => {
+        document.getElementById('maxHrCalibBar').classList.toggle('hidden');
+      });
+
+      document.getElementById('saveMaxHrBtn').addEventListener('click', () => {
+        const val = Number(document.getElementById('maxHrInput').value);
+        if (!val || val < 155 || val > 215) {
+          showToast('请输入 155–215 之间的有效最大心率');
+          return;
+        }
+        state.coach.maxHrOverride = val;
+        persistCoach();
+        document.getElementById('maxHrCalibBar').classList.add('hidden');
+        renderCoach();
+        showToast(`最大心率已校准为 ${val} bpm，心率区间已重算`);
+      });
+
+      document.getElementById('resetMaxHrBtn').addEventListener('click', () => {
+        state.coach.maxHrOverride = null;
+        persistCoach();
+        document.getElementById('maxHrCalibBar').classList.add('hidden');
+        renderCoach();
+        showToast('已恢复按历史心率峰值自动估算');
+      });
+
+      document.getElementById('coachDoneBtn').addEventListener('click', () => {
+        const doneType = document.getElementById('coachDoneBtn').dataset.currentType || 'easy';
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        state.coach.lastCheckin = { ts: Math.floor(now.getTime() / 1000), date: dateStr, type: doneType };
+        state.coach.typeOverride = null;
+        persistCoach();
+        renderCoach();
+        showToast('已记录完成并推进至下一节轮换课！待 Strava 同步后将自动校准');
       });
 
       // Region buttons
@@ -1525,7 +2054,6 @@
         document.getElementById('scopeSummary').textContent = '未能读取 data.json（请通过 GitHub Pages 或本地 HTTP 服务访问）';
         return;
       }
-      // Merge repo notes.json (if present) with localStorage notes (local overrides repo)
       try {
         const nres = await fetch('./notes.json', { cache: 'no-cache' });
         if (nres.ok) {
