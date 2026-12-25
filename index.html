@@ -203,7 +203,7 @@
     <section id="overview" class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p class="micro-label mb-1.5">PERSONAL RUNNING JOURNAL · APPLE WATCH &amp; STRAVA</p>
+          <p class="micro-label mb-1.5">PERSONAL RUNNING JOURNAL · APPLE WATCH DATA</p>
           <h1 class="text-2xl sm:text-[32px] font-semibold tracking-tight text-[#161615] leading-tight">
             每一次出发，都有迹可循
           </h1>
@@ -422,7 +422,7 @@
           <div id="coachSegments" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
         </div>
 
-        <!-- Half Marathon Progression & Local Completion Fallback -->
+        <!-- Half Marathon Progression & Local Completion -->
         <div class="pt-4 border-t border-[rgba(22,22,21,0.07)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-2 flex-1">
             <div class="flex flex-wrap items-center gap-1.5" id="coachStageTabs">
@@ -434,12 +434,24 @@
             <p id="coachMilestoneText" class="text-[11px] text-[#686761] leading-relaxed">—</p>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="coachDoneBtn"
-              class="inline-flex items-center gap-1.5 text-xs px-4 py-2 rounded-full bg-[#161615] text-white hover:bg-[#C25934] transition cursor-pointer">
-              <i data-lucide="check" class="w-3.5 h-3.5"></i>
-              跑完了 · 推进下一课
-            </button>
+          <div class="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="coachUndoBtn"
+                class="hidden text-[11px] text-[#686761] hover:text-[#161615] underline underline-offset-2 cursor-pointer">
+                撤销上次打卡
+              </button>
+              <button type="button" id="coachDoneBtn"
+                class="inline-flex items-center gap-1.5 text-xs px-4 py-2 rounded-full bg-[#161615] text-white hover:bg-[#C25934] transition cursor-pointer">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                跑完了 · 推进下一课
+              </button>
+            </div>
+            <div id="coachRpeBar" class="hidden items-center gap-1.5 text-[11px] text-[#686761]">
+              <span>这次体感如何？</span>
+              <button type="button" class="sub-pill py-0.5 px-2.5 text-[11px]" data-rpe="easy">轻松</button>
+              <button type="button" class="sub-pill py-0.5 px-2.5 text-[11px]" data-rpe="ok">刚好</button>
+              <button type="button" class="sub-pill py-0.5 px-2.5 text-[11px]" data-rpe="hard">偏吃力</button>
+            </div>
           </div>
         </div>
       </div>
@@ -626,7 +638,7 @@
 
   <footer class="border-t border-[rgba(22,22,21,0.08)] py-8 text-center text-xs text-[#9C9A92]">
     <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span>RUNNING ARCHIVE · 数据源自 Apple Health 与 Strava 自动同步</span>
+      <span>RUNNING ARCHIVE · 数据源自 Apple Health 导出包</span>
       <span id="footerStatsSpan" class="tabular">全轨迹与心率曲线已本地化</span>
     </div>
   </footer>
@@ -737,7 +749,7 @@
         typeOverride: null,   // null | 'interval' | 'tempo' | 'easy' | 'progression'
         stageOverride: null,  // null | '5k' | '10k' | 'hm'
         maxHrOverride: null,
-        lastCheckin: null     // { ts, date, type }
+        lastCheckin: null     // { ts, date, type, rpe }
       }
     };
 
@@ -954,7 +966,7 @@
         formTip = `近期步频稳定在 ${Math.round(recentCad)} spm，节奏很好，变速时优先提频而非猛跨步。`;
       }
 
-      // Check freshness & last completed activity (Strava/Apple Health vs local check-in)
+      // Check freshness & last completed activity (Apple Health data.json vs local check-in)
       const nowSec = Math.floor(Date.now() / 1000);
       let lastTs = latestRun ? latestRun.startTs : 0;
       let lastDate = latestRun ? latestRun.date : '—';
@@ -975,6 +987,8 @@
       // Determine recommended workout type
       let recType = 'interval';
       if (state.coach.feel === 'tired') {
+        recType = 'easy';
+      } else if (fromCheckin && state.coach.lastCheckin.rpe === 'hard' && state.coach.feel !== 'fresh') {
         recType = 'easy';
       } else if (daysSince >= 6 && state.coach.feel !== 'fresh') {
         recType = 'easy';
@@ -1146,12 +1160,15 @@
       const plan = buildPrescription(profile, type, stage, state.coach.dur, state.coach.feel);
 
       // Sync badge & calibration info
-      const syncTag = RUNNING_DATA.lastStravaSync
-        ? `Strava 已同步 · 最新跑步 ${profile.lastDate}（${profile.daysSince} 天前）`
-        : `最新跑步 ${profile.lastDate}（${profile.daysSince} 天前）`;
+      const rpeLabel = { easy: '轻松', ok: '刚好', hard: '偏吃力' };
+      const typeNames = { interval: '间歇跑', tempo: '节奏跑', easy: '有氧跑', progression: '渐进跑' };
+      const syncTag = `档案最新 ${profile.lastDate}（${profile.daysSince} 天前）`;
       document.getElementById('coachSyncBadge').textContent = profile.fromCheckin
-        ? `已本地打卡推进（${profile.lastDate}）`
+        ? `本地已打卡：${profile.lastDate} ${typeNames[state.coach.lastCheckin.type] || ''}${state.coach.lastCheckin.rpe ? ' · ' + rpeLabel[state.coach.lastCheckin.rpe] : ''}`
         : syncTag;
+      const undoBtn = document.getElementById('coachUndoBtn');
+      if (undoBtn) undoBtn.classList.toggle('hidden', !profile.fromCheckin);
+
       document.getElementById('calibRhr').textContent = profile.rhr;
       document.getElementById('maxHrInput').value = profile.maxHr;
 
@@ -1165,6 +1182,8 @@
       let reason = '';
       if (state.coach.feel === 'tired' && !state.coach.typeOverride) {
         reason = `检测到你今天状态偏累，自动切换为低心率有氧恢复跑并下调心率上限，先保住跑量习惯不堆疲劳。`;
+      } else if (profile.fromCheckin && state.coach.lastCheckin.rpe === 'hard' && type === 'easy' && !state.coach.typeOverride) {
+        reason = `上次打卡反馈体感偏吃力，这次自动安排低心率恢复有氧，帮你稳住有氧底子同时消疲劳。`;
       } else if (profile.daysSince >= 6 && type === 'easy' && !state.coach.typeOverride) {
         reason = `距离上次记录已隔 ${profile.daysSince} 天，优先用轻松有氧唤醒心肺和肌腱，下一次再切回间歇或节奏跑。`;
       } else if (profile.latestRun) {
@@ -1940,14 +1959,36 @@
       });
 
       document.getElementById('coachDoneBtn').addEventListener('click', () => {
-        const doneType = document.getElementById('coachDoneBtn').dataset.currentType || 'easy';
-        const now = new Date();
-        const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        state.coach.lastCheckin = { ts: Math.floor(now.getTime() / 1000), date: dateStr, type: doneType };
+        const rpeBar = document.getElementById('coachRpeBar');
+        rpeBar.classList.toggle('hidden');
+        rpeBar.classList.toggle('flex');
+      });
+
+      document.querySelectorAll('#coachRpeBar [data-rpe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const doneType = document.getElementById('coachDoneBtn').dataset.currentType || 'easy';
+          const rpe = btn.dataset.rpe;
+          const now = new Date();
+          const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          state.coach.lastCheckin = { ts: Math.floor(now.getTime() / 1000), date: dateStr, type: doneType, rpe };
+          state.coach.typeOverride = null;
+          persistCoach();
+          const rpeBar = document.getElementById('coachRpeBar');
+          rpeBar.classList.add('hidden');
+          rpeBar.classList.remove('flex');
+          renderCoach();
+          showToast(rpe === 'hard'
+            ? '已打卡！上次偏吃力，下一次已自动切为低心率恢复有氧'
+            : '已打卡并推进至下一节轮换课！下次更新 data.json 后会自动校准基准');
+        });
+      });
+
+      document.getElementById('coachUndoBtn').addEventListener('click', () => {
+        state.coach.lastCheckin = null;
         state.coach.typeOverride = null;
         persistCoach();
         renderCoach();
-        showToast('已记录完成并推进至下一节轮换课！待 Strava 同步后将自动校准');
+        showToast('已撤销本地打卡，恢复按 data.json 最新记录推荐');
       });
 
       // Region buttons
